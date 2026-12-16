@@ -1,0 +1,10 @@
+{
+  "name": "english-buddy",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Personal AI speaking partner for English practice",
+  "dependencies": {
+    "@google/genai": "^3.11.0"
+  }
+}

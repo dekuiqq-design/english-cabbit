@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+  <title>English Buddy</title>
+  <meta name="theme-color" content="#F5F4EF" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="English Buddy" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <link rel="icon" href="/icon-192.png" />
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <div id="app">
+
+    <!-- HOME -->
+    <section class="screen active" id="screen-home">
+      <header class="topbar">
+        <div class="brand">English Buddy</div>
+        <button class="icon-btn" id="btn-archive" aria-label="Archive">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8"/><path d="M10 12h4"/></svg>
+        </button>
+      </header>
+      <div class="home-center">
+        <button class="start-btn" id="btn-start">
+          <span class="start-ring"></span>
+          <span class="start-label">Start</span>
+        </button>
+        <p class="home-sub">10-minute speaking session</p>
+        <p class="home-stats" id="home-stats"></p>
+      </div>
+    </section>
+
+    <!-- TOPICS -->
+    <section class="screen" id="screen-topics">
+      <header class="topbar">
+        <button class="icon-btn" data-back="home" aria-label="Back">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+        </button>
+        <div class="title">What shall we talk about?</div>
+        <button class="icon-btn" id="btn-shuffle" aria-label="Shuffle topics">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5"/><path d="M4 20L21 3"/><path d="M21 16v5h-5"/><path d="M15 15l6 6"/><path d="M4 4l5 5"/></svg>
+        </button>
+      </header>
+      <div class="topic-list" id="topic-list"></div>
+      <button class="topic-card free" id="btn-free">
+        <span class="topic-emoji">💬</span>
+        <span class="topic-text">
+          <span class="topic-title">Free talk</span>
+          <span class="topic-hint">I have my own topic in mind</span>
+        </span>
+      </button>
+    </section>
+
+    <!-- SESSION -->
+    <section class="screen" id="screen-session">
+      <header class="session-top">
+        <div class="session-topic" id="session-topic"></div>
+        <div class="timer" id="timer">10:00</div>
+      </header>
+      <div class="orb-wrap">
+        <div class="orb" id="orb"></div>
+      </div>
+      <p class="status" id="status">Connecting…</p>
+      <p class="caption" id="caption"></p>
+      <div class="session-actions">
+        <button class="end-btn" id="btn-end">End session</button>
+        <p class="tip">Tip: headphones make the conversation smoother</p>
+      </div>
+    </section>
+
+    <!-- SUMMARY -->
+    <section class="screen" id="screen-summary">
+      <header class="topbar">
+        <button class="icon-btn" data-back="home" aria-label="Close">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+        <div class="title" id="summary-title">Session summary</div>
+        <span class="icon-btn ghost"></span>
+      </header>
+      <div class="scroll" id="summary-body"></div>
+    </section>
+
+    <!-- ARCHIVE -->
+    <section class="screen" id="screen-archive">
+      <header class="topbar">
+        <button class="icon-btn" data-back="home" aria-label="Back">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+        </button>
+        <div class="title">Archive</div>
+        <span class="icon-btn ghost"></span>
+      </header>
+      <div class="scroll" id="archive-list"></div>
+    </section>
+
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
