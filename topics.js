@@ -4,7 +4,6 @@ export const TOPICS = [
   { emoji: "✈️", title: "A trip to remember", prompt: "The most memorable trip the learner has taken and what made it special." },
   { emoji: "🎬", title: "Movies and series", prompt: "A film or series the learner watched recently and would recommend (or not)." },
   { emoji: "💼", title: "Your ideal job", prompt: "What a perfect workday looks like and what matters most in a job." },
-  { emoji: "🧑‍💻", title: "Job interview practice", prompt: "Act as a friendly interviewer for a product designer role: ask about experience, projects, strengths and challenges, one question at a time." },
   { emoji: "🎨", title: "Design you love", prompt: "Apps, websites or everyday objects with great design and why they work." },
   { emoji: "📱", title: "Phone habits", prompt: "How the learner uses their phone, favourite apps and screen time." },
   { emoji: "🏙️", title: "Your city", prompt: "The learner's city: best places, what to show a visitor, what could be better." },

@@ -2,9 +2,17 @@ import { GoogleGenAI } from "https://esm.sh/@google/genai@3.11.0";
 import { pickRandom } from "./topics.js";
 
 const SESSION_SECONDS = 10 * 60;
+const WRAP_UP_AT = 30;        // seconds left when Emma starts wrapping up
+const MAX_OVERTIME = 12;      // let Emma finish her goodbye
 const STORE_KEY = "eb_sessions_v1";
+const PROFILE_KEY = "eb_profile_v1";
+const INTERVIEW_KEY = "eb_interview_v1";
 const PASS_KEY = "eb_passcode";
-const KICKOFF = "The learner has just started the session. Greet them briefly and open the conversation.";
+const LEARNED_AFTER = 3;      // a phrase counts as learned after you use it in 3 sessions
+
+const MSG_KICKOFF = "[The session has started. Greet the learner briefly and open the conversation.]";
+const MSG_RESUME = "[The learner paused the session for a moment and is back now. Welcome them back in a few words and continue where you left off.]";
+const MSG_WRAP = "[About 30 seconds are left. In your next turn, react briefly to what the learner said, then wrap up warmly in one or two sentences and say goodbye. Do not ask a new question.]";
 
 /* ---------------- helpers ---------------- */
 
@@ -75,12 +83,14 @@ function bufferFromB64(b64) {
 }
 
 const clean = (s) => s.replace(/\s+/g, " ").trim();
+const norm = (s) => clean(String(s || "")).toLowerCase();
 const wordCount = (s) => (s.trim() ? s.trim().split(/\s+/).length : 0);
 const fmtTime = (sec) => `${String(Math.floor(sec / 60)).padStart(2, "0")}:${String(sec % 60).padStart(2, "0")}`;
 const fmtDate = (iso) =>
   new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
-/* ---------------- storage ---------------- */
+/* ---------------- storage: sessions ---------------- */
 
 function loadEntries() {
   try { return JSON.parse(localStorage.getItem(STORE_KEY)) || []; } catch { return []; }
@@ -105,6 +115,79 @@ function deleteEntry(id) {
   saveEntries(loadEntries().filter((e) => e.id !== id));
 }
 
+/* ---------------- storage: profile (weak spots + phrases) ---------------- */
+
+function loadProfile() {
+  try {
+    const p = JSON.parse(localStorage.getItem(PROFILE_KEY)) || {};
+    return { issues: p.issues || {}, phrases: p.phrases || [] };
+  } catch { return { issues: {}, phrases: [] }; }
+}
+function saveProfile(p) {
+  localStorage.setItem(PROFILE_KEY, JSON.stringify(p));
+}
+
+const issueScore = (i) => i.count - 2 * (i.improved || 0);
+
+function activeIssues(p = loadProfile()) {
+  return Object.values(p.issues).filter((i) => !i.resolved).sort((a, b) => issueScore(b) - issueScore(a) || b.count - a.count);
+}
+
+function getFocus() {
+  const p = loadProfile();
+  const issues = activeIssues(p).filter((i) => issueScore(i) > 0).slice(0, 3).map((i) => i.label);
+  const phrases = p.phrases
+    .filter((x) => !x.learned)
+    .sort((a, b) => (a.uses || 0) - (b.uses || 0) || a.added.localeCompare(b.added))
+    .slice(0, 3)
+    .map((x) => x.text);
+  return { issues, phrases };
+}
+
+function addPhrase(text) {
+  const t = clean(text);
+  if (!t) return false;
+  const p = loadProfile();
+  if (p.phrases.some((x) => norm(x.text) === norm(t))) return false;
+  p.phrases.unshift({ id: uid(), text: t, added: new Date().toISOString(), uses: 0, learned: false });
+  saveProfile(p);
+  return true;
+}
+
+function applyResultToProfile(entry, result) {
+  if (entry.profileApplied) return;
+  const p = loadProfile();
+  const now = new Date().toISOString();
+  for (const is of result.issues || []) {
+    const key = norm(is.label);
+    if (!key) continue;
+    const cur = p.issues[key] || { label: clean(is.label), count: 0, improved: 0, firstSeen: now };
+    cur.count += 1;
+    cur.lastSeen = now;
+    cur.example = is.example;
+    cur.better = is.better;
+    cur.resolved = false;
+    p.issues[key] = cur;
+  }
+  const seenNow = new Set((result.issues || []).map((i) => norm(i.label)));
+  for (const label of result.improved || []) {
+    const key = norm(label);
+    if (p.issues[key] && !seenNow.has(key)) {
+      p.issues[key].improved = (p.issues[key].improved || 0) + 1;
+      p.issues[key].lastImproved = now;
+    }
+  }
+  for (const used of result.usedPhrases || []) {
+    const ph = p.phrases.find((x) => norm(x.text) === norm(used) || norm(used).includes(norm(x.text)) || norm(x.text).includes(norm(used)));
+    if (ph) {
+      ph.uses = (ph.uses || 0) + 1;
+      ph.lastUsed = now;
+      if (ph.uses >= LEARNED_AFTER) ph.learned = true;
+    }
+  }
+  saveProfile(p);
+}
+
 function renderHomeStats() {
   const list = loadEntries();
   if (!list.length) { $("home-stats").textContent = ""; return; }
@@ -112,7 +195,7 @@ function renderHomeStats() {
   $("home-stats").textContent = `${list.length} session${list.length > 1 ? "s" : ""} · ${min} min of speaking`;
 }
 
-/* ---------------- topics ---------------- */
+/* ---------------- topics + interview setup ---------------- */
 
 let shownTopics = [];
 
@@ -132,9 +215,29 @@ $("btn-start").addEventListener("click", () => { renderTopics(); show("topics");
 $("btn-shuffle").addEventListener("click", () => renderTopics(shownTopics.map((t) => t.title)));
 $("topic-list").addEventListener("click", (e) => {
   const card = e.target.closest(".topic-card");
-  if (card) startSession(shownTopics[Number(card.dataset.i)]);
+  if (card) startSession({ mode: "topic", topic: shownTopics[Number(card.dataset.i)] });
 });
-$("btn-free").addEventListener("click", () => startSession(null));
+$("btn-free").addEventListener("click", () => startSession({ mode: "free", topic: null }));
+
+$("btn-interview").addEventListener("click", () => {
+  try {
+    const saved = JSON.parse(localStorage.getItem(INTERVIEW_KEY)) || {};
+    $("iv-role").value = saved.role || "";
+    $("iv-text").value = saved.text || "";
+  } catch {}
+  show("interview");
+});
+
+$("btn-iv-start").addEventListener("click", () => {
+  const role = clean($("iv-role").value);
+  const text = $("iv-text").value.trim();
+  if (!role && text.length < 30) {
+    toast("Add the role or paste the vacancy text first.");
+    return;
+  }
+  localStorage.setItem(INTERVIEW_KEY, JSON.stringify({ role, text }));
+  startSession({ mode: "interview", topic: { emoji: "🧑‍💼", title: role || "Job interview", prompt: text } });
+});
 
 /* ---------------- audio ---------------- */
 
@@ -184,8 +287,8 @@ async function setupMic() {
   src.connect(node).connect(silent).connect(S.inCtx.destination);
   node.port.onmessage = ({ data }) => {
     if (!S) return;
-    S.micLevel = data.rms;
-    if (S.session && !S.reconnecting && !S.ending) {
+    S.micLevel = S.paused ? 0 : data.rms;
+    if (S.session && !S.reconnecting && !S.ending && !S.paused) {
       try {
         S.session.sendRealtimeInput({ audio: { data: b64FromBuffer(data.pcm), mimeType: "audio/pcm;rate=16000" } });
       } catch { /* socket closing; ignore */ }
@@ -227,6 +330,13 @@ function stopPlayback() {
   S.nextTime = 0;
 }
 
+const isSpeaking = () => !!(S?.sources && S.sources.size > 0);
+
+function sendText(text) {
+  if (!S?.session || S.reconnecting) return;
+  try { S.session.sendRealtimeInput({ text }); } catch {}
+}
+
 /* ---------------- transcript ---------------- */
 
 function flushUser() {
@@ -249,7 +359,7 @@ function setCaption(text) {
 async function connect(handle) {
   const gen = ++S.gen;
   const topic = S.topic ? { title: S.topic.title, prompt: S.topic.prompt } : null;
-  const { token, model, config } = await api("/api/token", { topic, handle });
+  const { token, model, config } = await api("/api/token", { mode: S.mode, topic, focus: S.focus, handle });
   const ai = new GoogleGenAI({ apiKey: token, httpOptions: { apiVersion: "v1alpha" } });
   const session = await ai.live.connect({
     model,
@@ -274,7 +384,7 @@ function handleMessage(msg, gen) {
   if (msg.goAway) { reconnect(); return; }
 
   const sc = msg.serverContent;
-  if (!sc) return;
+  if (!sc || S.paused) return;
 
   if (sc.interrupted) { stopPlayback(); flushModel(); }
 
@@ -303,7 +413,7 @@ function handleClose(e, gen) {
 
 async function reconnect(reason) {
   if (!S || S.ending || S.reconnecting) return;
-  if (!S.handle || S.reconnects >= 3) {
+  if (!S.handle || S.reconnects >= 4) {
     toast(reason ? `Connection lost: ${reason}` : "Connection lost.");
     endSession();
     return;
@@ -328,23 +438,61 @@ async function reconnect(reason) {
   S.reconnecting = false;
 }
 
-function secondsLeft() {
-  return Math.max(0, SESSION_SECONDS - Math.floor((Date.now() - S.startedAt) / 1000));
+function elapsedSeconds() {
+  if (!S?.startedAt) return 0;
+  const now = Date.now();
+  const paused = S.pausedTotal + (S.paused ? now - S.pausedAt : 0);
+  return Math.floor((now - S.startedAt - paused) / 1000);
 }
+const secondsLeft = () => Math.max(0, SESSION_SECONDS - elapsedSeconds());
 
 function tick() {
-  if (!S || S.ending) return;
+  if (!S || S.ending || S.paused) return;
   const left = secondsLeft();
   $("timer").textContent = fmtTime(left);
   $("timer").classList.toggle("low", left <= 60);
-  if (left <= 0) endSession();
+
+  if (!S.wrapSent && left <= WRAP_UP_AT && S.session) {
+    S.wrapSent = true;
+    sendText(MSG_WRAP);
+  }
+  if (left <= 0) {
+    S.zeroAt = S.zeroAt || Date.now();
+    const overtime = (Date.now() - S.zeroAt) / 1000;
+    // Let Emma finish her goodbye before closing.
+    if (isSpeaking() && overtime < MAX_OVERTIME) return;
+    if (!isSpeaking() && overtime < 1.5) return;
+    endSession();
+  }
+}
+
+function togglePause() {
+  if (!S || S.ending || !S.startedAt) return;
+  const btn = $("btn-pause");
+  if (!S.paused) {
+    S.paused = true;
+    S.pausedAt = Date.now();
+    stopPlayback();
+    flushUser(); flushModel();
+    try { S.session?.sendRealtimeInput({ audioStreamEnd: true }); } catch {}
+    btn.textContent = "Resume";
+    btn.classList.add("paused");
+    $("status").textContent = "Paused";
+    $("caption").textContent = "";
+  } else {
+    S.pausedTotal += Date.now() - S.pausedAt;
+    S.paused = false;
+    btn.textContent = "Pause";
+    btn.classList.remove("paused");
+    sendText(MSG_RESUME);
+  }
 }
 
 function animate() {
   if (!S || S.ending) return;
   const orb = $("orb");
   let level = 0;
-  const speaking = S.sources && S.sources.size > 0;
+  const speaking = isSpeaking();
   if (speaking && S.analyser) {
     const arr = new Float32Array(S.analyser.fftSize);
     S.analyser.getFloatTimeDomainData(arr);
@@ -352,35 +500,40 @@ function animate() {
     for (const v of arr) sq += v * v;
     level = Math.sqrt(sq / arr.length);
   }
-  const userTalking = !speaking && S.micLevel > 0.02;
+  const userTalking = !speaking && !S.paused && S.micLevel > 0.02;
   orb.classList.toggle("user", userTalking);
-  orb.classList.toggle("idle", !speaking && !userTalking);
+  orb.classList.toggle("idle", S.paused || (!speaking && !userTalking));
   const scale = speaking ? 1 + Math.min(level * 3, 0.35) : userTalking ? 1 + Math.min(S.micLevel * 4, 0.3) : 1;
   orb.style.setProperty("--s", scale.toFixed(3));
-  if (!S.reconnecting && S.session) {
+  if (S.paused) $("status").textContent = "Paused";
+  else if (!S.reconnecting && S.session) {
     $("status").textContent = speaking ? "Emma is speaking…" : userTalking ? "Listening…" : "Your turn";
   }
   S.raf = requestAnimationFrame(animate);
 }
 
-async function startSession(topic) {
+async function startSession({ mode, topic }) {
   if (S) return;
   const Ctx = window.AudioContext || window.webkitAudioContext;
   // Audio contexts must be created inside the tap, before any await (iOS requirement).
   S = {
-    topic, gen: 0, session: null, handle: null, reconnects: 0, reconnecting: false, ending: false,
+    mode, topic, focus: getFocus(),
+    gen: 0, session: null, handle: null, reconnects: 0, reconnecting: false, ending: false,
+    paused: false, pausedAt: 0, pausedTotal: 0, wrapSent: false, zeroAt: 0,
     transcript: [], userBuf: "", modelBuf: "", micLevel: 0,
     inCtx: new Ctx(), outCtx: new Ctx(), startedAt: 0,
   };
   S.inCtx.resume();
   S.outCtx.resume();
 
-  $("session-topic").textContent = topic ? `${topic.emoji} ${topic.title}` : "💬 Free talk";
+  $("session-topic").textContent = topic ? `${topic.emoji} ${mode === "interview" ? "Interview: " : ""}${topic.title}` : "💬 Free talk";
   $("timer").textContent = fmtTime(SESSION_SECONDS);
   $("timer").classList.remove("low");
   $("status").textContent = "Connecting…";
   $("caption").textContent = "";
   $("orb").className = "orb idle";
+  $("btn-pause").textContent = "Pause";
+  $("btn-pause").classList.remove("paused");
   show("session");
 
   try {
@@ -391,7 +544,7 @@ async function startSession(topic) {
     await setupMic();
     await connect(null);
     if (!S || S.ending) return;
-    S.session.sendRealtimeInput({ text: KICKOFF });
+    sendText(MSG_KICKOFF);
     S.startedAt = Date.now();
     S.timer = setInterval(tick, 500);
     try { S.wakeLock = await navigator.wakeLock?.request("screen"); } catch {}
@@ -426,9 +579,8 @@ function endSession() {
   flushModel();
   teardown();
 
-  const durationSec = S.startedAt ? Math.min(SESSION_SECONDS, Math.round((Date.now() - S.startedAt) / 1000)) : 0;
-  const transcript = S.transcript;
-  const topic = S.topic;
+  const durationSec = Math.min(SESSION_SECONDS, elapsedSeconds());
+  const { transcript, topic, mode, focus } = S;
   S = null;
 
   const userWords = transcript.filter((t) => t.role === "user").reduce((n, t) => n + wordCount(t.text), 0);
@@ -441,10 +593,12 @@ function endSession() {
   const entry = {
     id: Date.now().toString(36),
     date: new Date().toISOString(),
-    topic: topic ? topic.title : "Free talk",
+    mode,
+    topic: topic ? (mode === "interview" ? `Interview: ${topic.title}` : topic.title) : "Free talk",
     emoji: topic ? topic.emoji : "💬",
     durationSec,
     transcript,
+    focus,
     summary: null,
     summaryUk: null,
   };
@@ -454,6 +608,7 @@ function endSession() {
 }
 
 $("btn-end").addEventListener("click", () => endSession());
+$("btn-pause").addEventListener("click", () => togglePause());
 
 /* ---------------- summary ---------------- */
 
@@ -474,18 +629,50 @@ function renderSummary() {
   const e = getEntry(view.id);
   if (!e) { show(view.back); return; }
   const min = Math.max(1, Math.round(e.durationSec / 60));
-  let card;
+  const uk = view.uk && e.summaryUk;
+  let main = "";
+
   if (e.summary) {
-    const text = view.uk && e.summaryUk ? e.summaryUk : e.summary;
     const tLabel = translating.has(e.id) ? "Перекладаю…" : view.uk ? "Show in English" : "Перекласти українською";
-    card = `<div class="card"><p class="summary-text">${esc(text)}</p></div>
-      <div class="btn-row">
-        <button class="btn" id="btn-translate" ${translating.has(e.id) ? "disabled" : ""}>${tLabel}</button>
-      </div>`;
+    main += `<div class="card"><p class="summary-text">${esc(uk ? e.summaryUk : e.summary)}</p></div>
+      <div class="btn-row"><button class="btn" id="btn-translate" ${translating.has(e.id) ? "disabled" : ""}>${tLabel}</button></div>`;
+
+    if (e.interviewFeedback) {
+      main += `<div class="section-title">Interview feedback</div>
+        <div class="card"><p class="summary-text">${esc(uk && e.feedbackUk ? e.feedbackUk : e.interviewFeedback)}</p></div>`;
+    }
+
+    if (e.corrections?.length) {
+      const saved = new Set(loadProfile().phrases.map((p) => norm(p.text)));
+      main += `<div class="section-title">You said → Better</div>` +
+        e.corrections
+          .map((c, i) => {
+            const done = saved.has(norm(c.better));
+            return `<div class="card fix">
+              <div class="fix-text"><span class="fix-said">${esc(c.said)}</span><br/><span class="fix-better">${esc(c.better)}</span></div>
+              <button class="save-btn ${done ? "done" : ""}" data-fix="${i}" ${done ? "disabled" : ""}>${done ? "Saved" : "＋ Learn"}</button>
+            </div>`;
+          })
+          .join("");
+    }
+
+    const chips = [];
+    for (const label of e.improved || []) chips.push(`<span class="chip">✓ ${esc(label)}</span>`);
+    for (const is of e.issues || []) chips.push(`<span class="chip warn">${esc(is.label)}</span>`);
+    if (chips.length) main += `<div class="section-title">Weak spots</div><div class="chips">${chips.join("")}</div>`;
+
+    const targets = e.focus?.phrases || [];
+    if (targets.length) {
+      const used = (e.usedPhrases || []).map(norm);
+      const wasUsed = (t) => used.some((u) => u === norm(t) || u.includes(norm(t)) || norm(t).includes(u));
+      main += `<div class="section-title">Phrases practised</div><div class="chips">` +
+        targets.map((t) => `<span class="chip ${wasUsed(t) ? "" : "warn"}">${wasUsed(t) ? "✓" : "○"} ${esc(t)}</span>`).join("") +
+        `</div>`;
+    }
   } else if (loading.has(e.id)) {
-    card = `<div class="card loading"><div class="spinner"></div>Analyzing your session…</div>`;
+    main = `<div class="card loading"><div class="spinner"></div>Analyzing your session…</div>`;
   } else {
-    card = `<div class="card"><p class="summary-text">${esc(errors[e.id] ? friendlyError({ message: errors[e.id] }) : "Summary is not ready yet.")}</p></div>
+    main = `<div class="card"><p class="summary-text">${esc(errors[e.id] ? friendlyError({ message: errors[e.id] }) : "Summary is not ready yet.")}</p></div>
       <div class="btn-row"><button class="btn" id="btn-retry">Generate summary</button></div>`;
   }
 
@@ -495,7 +682,7 @@ function renderSummary() {
 
   $("summary-body").innerHTML = `
     <div class="meta">${e.emoji} ${esc(e.topic)} · ${fmtDate(e.date)} · ${min} min</div>
-    ${card}
+    ${main}
     ${lines ? `<details class="transcript"><summary>Show transcript</summary>${lines}</details>` : ""}
     <div class="btn-row"><button class="btn primary" id="btn-done">Done</button></div>
     <button class="link-danger" id="btn-delete">Delete this session</button>`;
@@ -509,6 +696,13 @@ function renderSummary() {
   };
   $("btn-retry") && ($("btn-retry").onclick = () => generateSummary(e.id));
   $("btn-translate") && ($("btn-translate").onclick = () => toggleTranslation(e.id));
+  document.querySelectorAll("[data-fix]").forEach((b) => {
+    b.onclick = () => {
+      const c = e.corrections[Number(b.dataset.fix)];
+      if (c && addPhrase(c.better)) toast("Added to My phrases. Emma will use it in your next sessions.");
+      renderSummary();
+    };
+  });
 }
 
 async function generateSummary(id) {
@@ -518,8 +712,26 @@ async function generateSummary(id) {
   delete errors[id];
   if (view.id === id) renderSummary();
   try {
-    const { summary } = await api("/api/summary", { transcript: e.transcript, topic: e.topic });
-    patchEntry(id, { summary, summaryUk: null });
+    const knownIssues = activeIssues().slice(0, 15).map((i) => i.label);
+    const result = await api("/api/summary", {
+      transcript: e.transcript,
+      topic: e.topic,
+      mode: e.mode,
+      knownIssues,
+      targetPhrases: e.focus?.phrases || [],
+    });
+    applyResultToProfile(e, result);
+    patchEntry(id, {
+      summary: result.summary,
+      corrections: result.corrections,
+      issues: result.issues,
+      improved: result.improved,
+      usedPhrases: result.usedPhrases,
+      interviewFeedback: result.interviewFeedback,
+      summaryUk: null,
+      feedbackUk: null,
+      profileApplied: true,
+    });
   } catch (err) {
     errors[id] = err.message;
   } finally {
@@ -539,8 +751,10 @@ async function toggleTranslation(id) {
   translating.add(id);
   renderSummary();
   try {
-    const { translation } = await api("/api/translate", { text: e.summary });
-    patchEntry(id, { summaryUk: translation });
+    const texts = [e.summary];
+    if (e.interviewFeedback) texts.push(e.interviewFeedback);
+    const { translations } = await api("/api/translate", { texts });
+    patchEntry(id, { summaryUk: translations[0] || "", feedbackUk: translations[1] || "" });
     view.uk = true;
   } catch (err) {
     toast(friendlyError(err));
@@ -574,6 +788,104 @@ $("archive-list").addEventListener("click", (e) => {
   const item = e.target.closest(".arch-item");
   if (item) openSummary(item.dataset.id, "archive");
 });
+
+/* ---------------- weak spots ---------------- */
+
+function renderProgress() {
+  const p = loadProfile();
+  const all = Object.entries(p.issues);
+  if (!all.length) {
+    $("progress-list").innerHTML = `<p class="empty">Nothing here yet.<br/>After each session, recurring mistakes<br/>will be collected here.</p>`;
+    return;
+  }
+  const focus = new Set(getFocus().issues.map(norm));
+  const sorted = all.sort(([, a], [, b]) => (!!a.resolved - !!b.resolved) || issueScore(b) - issueScore(a));
+  $("progress-list").innerHTML =
+    `<p class="list-intro">Emma quietly steers conversations towards the top 3 so you practise them. Summaries track whether you're improving.</p>` +
+    sorted
+      .map(([key, i]) => {
+        const better = i.lastImproved && (!i.lastSeen || i.lastImproved > i.lastSeen);
+        const badge = i.resolved
+          ? `<span class="badge grey">Got it</span>`
+          : focus.has(key)
+          ? `<span class="badge">In focus</span>`
+          : better
+          ? `<span class="badge">Getting better</span>`
+          : "";
+        return `<div class="card item">
+          <div class="item-head"><span class="item-title">${esc(i.label)}</span>${badge}</div>
+          <div class="item-meta">Seen in ${i.count} session${i.count > 1 ? "s" : ""}${i.improved ? ` · correct ${i.improved}×` : ""}</div>
+          ${i.example ? `<div class="item-meta"><span class="fix-said">${esc(i.example)}</span> → <span class="fix-better">${esc(i.better || "")}</span></div>` : ""}
+          <button class="mini-btn" data-resolve="${esc(key)}">${i.resolved ? "Practise again" : "Mark as learned"}</button>
+          <button class="mini-btn danger" data-del-issue="${esc(key)}">Delete</button>
+        </div>`;
+      })
+      .join("");
+}
+
+$("btn-progress").addEventListener("click", () => { renderProgress(); show("progress"); });
+$("progress-list").addEventListener("click", (e) => {
+  const r = e.target.closest("[data-resolve]");
+  const d = e.target.closest("[data-del-issue]");
+  if (!r && !d) return;
+  const p = loadProfile();
+  if (r && p.issues[r.dataset.resolve]) p.issues[r.dataset.resolve].resolved = !p.issues[r.dataset.resolve].resolved;
+  if (d && confirm("Delete this weak spot?")) delete p.issues[d.dataset.delIssue];
+  saveProfile(p);
+  renderProgress();
+});
+
+/* ---------------- phrases ---------------- */
+
+function renderPhrases() {
+  const p = loadProfile();
+  if (!p.phrases.length) {
+    $("phrase-list").innerHTML = `<p class="empty">Add phrases you want to learn,<br/>or save them from session summaries.<br/>Emma will weave them into your conversations.</p>`;
+    return;
+  }
+  const focus = new Set(getFocus().phrases.map(norm));
+  const sorted = [...p.phrases].sort((a, b) => a.learned - b.learned || b.added.localeCompare(a.added));
+  $("phrase-list").innerHTML =
+    `<p class="list-intro">Emma uses up to 3 phrases per session. A phrase is marked learned after you use it in ${LEARNED_AFTER} sessions.</p>` +
+    sorted
+      .map((x) => {
+        const badge = x.learned
+          ? `<span class="badge grey">Learned</span>`
+          : focus.has(norm(x.text))
+          ? `<span class="badge">Next session</span>`
+          : "";
+        return `<div class="card item">
+          <div class="item-head"><span class="item-title">${esc(x.text)}</span>${badge}</div>
+          <div class="item-meta">Used ${x.uses || 0}/${LEARNED_AFTER}</div>
+          <button class="mini-btn" data-learn="${x.id}">${x.learned ? "Practise again" : "Mark as learned"}</button>
+          <button class="mini-btn danger" data-del-phrase="${x.id}">Delete</button>
+        </div>`;
+      })
+      .join("");
+}
+
+$("btn-phrases").addEventListener("click", () => { renderPhrases(); show("phrases"); });
+$("phrase-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const input = $("phrase-input");
+  if (addPhrase(input.value)) { input.value = ""; renderPhrases(); }
+  else if (input.value.trim()) toast("This phrase is already in your list.");
+});
+$("phrase-list").addEventListener("click", (e) => {
+  const l = e.target.closest("[data-learn]");
+  const d = e.target.closest("[data-del-phrase]");
+  if (!l && !d) return;
+  const p = loadProfile();
+  if (l) {
+    const x = p.phrases.find((y) => y.id === l.dataset.learn);
+    if (x) { x.learned = !x.learned; if (!x.learned) x.uses = 0; }
+  }
+  if (d) p.phrases = p.phrases.filter((y) => y.id !== d.dataset.delPhrase);
+  saveProfile(p);
+  renderPhrases();
+});
+
+/* ---------------- navigation ---------------- */
 
 document.querySelectorAll("[data-back]").forEach((b) =>
   b.addEventListener("click", () => {
