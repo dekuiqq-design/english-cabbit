@@ -203,8 +203,8 @@ function renderHomeStats() {
 function loadPartner() {
   try {
     const p = JSON.parse(localStorage.getItem(PARTNER_KEY)) || {};
-    return { name: clean(p.name || "") || "Emma", persona: p.persona || "", photo: p.photo || null };
-  } catch { return { name: "Emma", persona: "", photo: null }; }
+    return { name: clean(p.name || "") || "Emma", persona: p.persona || "", profile: p.profile || "", photo: p.photo || null };
+  } catch { return { name: "Emma", persona: "", profile: "", photo: null }; }
 }
 const partnerName = () => loadPartner().name;
 
@@ -246,6 +246,8 @@ function openPartner() {
   draftPhoto = p.photo;
   $("partner-name").value = p.name === "Emma" && !localStorage.getItem(PARTNER_KEY) ? "" : p.name;
   $("partner-persona").value = p.persona;
+  $("persona-details").hidden = !p.profile;
+  $("persona-profile").textContent = p.profile;
   applyOrbLook($("partner-preview"), $("partner-preview-img"), draftPhoto);
   $("btn-partner-reset").style.display = draftPhoto ? "" : "none";
   show("partner");
@@ -267,21 +269,42 @@ $("btn-partner-reset").addEventListener("click", () => {
   applyOrbLook($("partner-preview"), $("partner-preview-img"), null);
   $("btn-partner-reset").style.display = "none";
 });
-$("btn-partner-save").addEventListener("click", () => {
+$("btn-partner-save").addEventListener("click", async () => {
+  const old = loadPartner();
+  const btn = $("btn-partner-save");
   const data = {
     name: clean($("partner-name").value).slice(0, 24) || "Emma",
-    persona: $("partner-persona").value.trim().slice(0, 160),
+    persona: $("partner-persona").value.trim().slice(0, 500),
+    profile: old.profile,
     photo: draftPhoto,
   };
+  // Expand the short description into a detailed character the voice model can really play.
+  if (!data.persona) data.profile = "";
+  else if (data.persona !== old.persona || data.name !== old.name || !old.profile) {
+    btn.disabled = true;
+    btn.textContent = "Creating the character…";
+    try {
+      const { profile } = await api("/api/persona", { name: data.name, persona: data.persona });
+      data.profile = profile || "";
+    } catch (err) {
+      data.profile = "";
+      data.warned = true;
+      toast("Saved, but couldn't build the detailed character right now. The short description will be used.");
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Save";
+    }
+  }
   try {
-    localStorage.setItem(PARTNER_KEY, JSON.stringify(data));
+    const { warned, ...toStore } = data;
+    localStorage.setItem(PARTNER_KEY, JSON.stringify(toStore));
   } catch {
     toast("Not enough space to save this photo. Try a smaller one.");
     return;
   }
   renderPartnerUI();
   show("home");
-  toast(`Saved. You'll talk with ${data.name} next session.`);
+  if (!data.warned) toast(`Saved. You'll talk with ${data.name} next session.`);
 });
 
 /* ---------------- session length ---------------- */
@@ -469,7 +492,7 @@ function setCaption(text) {
 async function connect(handle) {
   const gen = ++S.gen;
   const topic = S.topic ? { title: S.topic.title, prompt: S.topic.prompt } : null;
-  const { token, model, config } = await api("/api/token", { mode: S.mode, topic, focus: S.focus, handle, minutes: S.duration / 60, partner: { name: S.partner.name, persona: S.partner.persona } });
+  const { token, model, config } = await api("/api/token", { mode: S.mode, topic, focus: S.focus, handle, minutes: S.duration / 60, partner: { name: S.partner.name, persona: S.partner.persona, profile: S.partner.profile } });
   const ai = new GoogleGenAI({ apiKey: token, httpOptions: { apiVersion: "v1alpha" } });
   const session = await ai.live.connect({
     model,

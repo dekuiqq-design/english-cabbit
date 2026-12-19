@@ -1,6 +1,13 @@
 {
   "functions": {
-    "api/summary.js": { "maxDuration": 60 },
-    "api/translate.js": { "maxDuration": 60 }
+    "api/summary.js": {
+      "maxDuration": 60
+    },
+    "api/translate.js": {
+      "maxDuration": 60
+    },
+    "api/persona.js": {
+      "maxDuration": 60
+    }
   }
 }

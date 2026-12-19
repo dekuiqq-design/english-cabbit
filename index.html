@@ -192,8 +192,9 @@
         <label class="field-label" for="partner-name">Name</label>
         <input class="input" id="partner-name" placeholder="Emma" maxlength="24" autocomplete="off" />
         <label class="field-label" for="partner-persona">Character <span class="optional">optional</span></label>
-        <textarea class="input textarea short" id="partner-persona" maxlength="160" placeholder="e.g. a sarcastic British barista who loves football"></textarea>
-        <p class="hint">Shapes the tone and small talk. The learning rules stay the same: short replies, no corrections during the talk.</p>
+        <textarea class="input textarea short" id="partner-persona" maxlength="500" placeholder="e.g. a sarcastic British barista who loves football, teases a lot, gets dramatic about small things"></textarea>
+        <p class="hint">The more concrete, the better: how they joke, tease, react, what moods they have. When you save, the app turns it into a detailed character. The learning rules stay the same.</p>
+        <details class="transcript" id="persona-details" hidden><summary>How your partner will behave</summary><p class="line" id="persona-profile"></p></details>
       </div>
       <button class="btn primary big" id="btn-partner-save">Save</button>
     </section>

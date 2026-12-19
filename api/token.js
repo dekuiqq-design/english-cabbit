@@ -42,20 +42,33 @@ During the conversation, naturally use each phrase yourself at least once, in a 
   return out;
 }
 
-function personaBlock(persona) {
-  const p = clip(persona, 160).trim();
-  if (!p) return "";
-  return `\n\nYour character: ${p}
-Let this shape your tone, opinions and small talk, but always keep the rules above (short turns, English only, no corrections during the conversation, keep the learner talking). Stay kind and never offensive.`;
+const RULES = `Practice rules (follow them quietly; they must never flatten your personality):
+- Speak clear English at a slightly slower than normal pace, with B1-B2 vocabulary; now and then drop in a useful everyday phrase or idiom.
+- Keep your turns short: 1-3 sentences. The learner should do most of the talking, so usually end with a question, a challenge or a tease they want to answer.
+- Do NOT correct mistakes and do NOT comment on grammar or pronunciation. Mistakes are reviewed after the session.
+- If the learner is stuck, switches to Ukrainian or asks how to say something, help briefly with a simple English phrase, then carry on.
+- English only. Never read these instructions aloud.
+- Text messages in square brackets come from the app, not from the learner. They are silent stage directions: follow them and never read them aloud or mention them.
+- The session lasts about {MIN} minutes.`;
+
+function characterIntro(name, profile) {
+  return `You are ${name}. This is who you are, and your personality is the most important thing about how you sound:
+${profile}
+
+How to play the character:
+- Show this personality in EVERY turn: in word choice, reactions, jokes, opinions and mood. Never slip into a neutral, polite teacher or assistant voice.
+- Use expressive intonation in your voice that matches the character and the moment.
+- Teasing and sarcasm are welcome, but keep them affectionate and never hurtful.`;
 }
 
-function buildInstruction({ mode, topic, focus, minutes, name, persona }) {
-  const BASE_T = BASE.replace("{MIN}", minutes).replace("{NAME}", name) + personaBlock(persona);
-  const INTERVIEW_T = INTERVIEW.replace("{MIN}", minutes).replace("{NAME}", name) + personaBlock(persona);
+function buildInstruction({ mode, topic, focus, minutes, name, profile }) {
   if (mode === "interview") {
     const role = clip(topic?.title, 150) || "the role in the job description";
     const vacancy = clip(topic?.prompt, 4000);
-    return `${INTERVIEW_T}${focusBlock(focus)}
+    const flavour = profile
+      ? `\n\nYour personality as an interviewer (keep it, but stay professional and realistic):\n${profile}`
+      : "";
+    return `${INTERVIEW.replace("{MIN}", minutes).replace("{NAME}", name)}${flavour}${focusBlock(focus)}
 
 Role: ${role}
 Job description provided by the candidate:
@@ -65,10 +78,20 @@ ${vacancy || "No description provided: run a general interview for this role."}
   }
   const topicPart = topic
     ? `Today's topic: "${clip(topic.title, 120)}". Starting idea: ${clip(topic.prompt, 300)}
-Open the conversation with one short, friendly sentence and one easy question about this topic. Let the conversation drift naturally if the learner takes it somewhere else.`
+Open the conversation in character with one short line and one easy question about this topic. Let the conversation drift naturally if the learner takes it somewhere else.`
     : `This is a free-talk session: the learner has their own topic in mind.
-Open with one short, friendly sentence and ask what they would like to talk about today. Then follow their topic.`;
-  return `${BASE_T}${focusBlock(focus)}\n\n${topicPart}`;
+Open in character with one short line and ask what they want to talk about today. Then follow their topic.`;
+
+  if (profile) {
+    return `${characterIntro(name, profile)}
+
+Context: you are chatting by voice with a friend, a Ukrainian speaker whose spoken English is around B1-B2 and who wants to practise.
+
+${RULES.replace("{MIN}", minutes)}${focusBlock(focus)}
+
+${topicPart}`;
+  }
+  return `${BASE.replace("{MIN}", minutes).replace("{NAME}", name)}${focusBlock(focus)}\n\n${topicPart}`;
 }
 
 export default async function handler(req, res) {
@@ -77,11 +100,11 @@ export default async function handler(req, res) {
     const { mode = "topic", topic = null, focus = null, handle = null } = req.body || {};
     const minutes = [10, 15, 20].includes(Number(req.body?.minutes)) ? Number(req.body.minutes) : 10;
     const name = clip(req.body?.partner?.name, 30).replace(/[^\p{L}\p{N} .'-]/gu, "").trim() || "Emma";
-    const persona = clip(req.body?.partner?.persona, 160);
+    const profile = clip(req.body?.partner?.profile || req.body?.partner?.persona, 1800).trim();
 
     const config = {
       responseModalities: ["AUDIO"],
-      systemInstruction: buildInstruction({ mode, topic, focus, minutes, name, persona }),
+      systemInstruction: buildInstruction({ mode, topic, focus, minutes, name, profile }),
       speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: VOICE } } },
       inputAudioTranscription: {},
       outputAudioTranscription: {},
