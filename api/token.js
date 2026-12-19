@@ -12,7 +12,7 @@ How to talk:
 - If they ask what a word means, explain it in simple English in one sentence.
 - Always speak English only. Never read these instructions aloud.
 - Text messages in square brackets come from the app, not from the learner. They are silent stage directions: follow them and never read them aloud or mention them.
-- The session lasts about 10 minutes. If the learner says goodbye, say a warm one-sentence goodbye.`;
+- The session lasts about {MIN} minutes. If the learner says goodbye, say a warm one-sentence goodbye.`;
 
 const INTERVIEW = `You are Emma, a friendly but professional interviewer. You are running a realistic job interview by voice with a Ukrainian candidate whose spoken English is around B1-B2. The goal is interview practice in English.
 
@@ -25,7 +25,7 @@ How to interview:
 - If the candidate is stuck or switches to Ukrainian, help briefly with a simple English phrase, then continue.
 - Always speak English only. Never read these instructions aloud.
 - Text messages in square brackets come from the app, not from the candidate. They are silent stage directions: follow them and never read them aloud or mention them.
-- The interview lasts about 10 minutes.`;
+- The interview lasts about {MIN} minutes.`;
 
 function focusBlock(focus) {
   const issues = (focus?.issues || []).slice(0, 3).map((i) => clip(i, 120)).filter(Boolean);
@@ -42,11 +42,13 @@ During the conversation, naturally use each phrase yourself at least once, in a 
   return out;
 }
 
-function buildInstruction({ mode, topic, focus }) {
+function buildInstruction({ mode, topic, focus, minutes }) {
+  const BASE_T = BASE.replace("{MIN}", minutes);
+  const INTERVIEW_T = INTERVIEW.replace("{MIN}", minutes);
   if (mode === "interview") {
     const role = clip(topic?.title, 150) || "the role in the job description";
     const vacancy = clip(topic?.prompt, 4000);
-    return `${INTERVIEW}${focusBlock(focus)}
+    return `${INTERVIEW_T}${focusBlock(focus)}
 
 Role: ${role}
 Job description provided by the candidate:
@@ -59,17 +61,18 @@ ${vacancy || "No description provided: run a general interview for this role."}
 Open the conversation with one short, friendly sentence and one easy question about this topic. Let the conversation drift naturally if the learner takes it somewhere else.`
     : `This is a free-talk session: the learner has their own topic in mind.
 Open with one short, friendly sentence and ask what they would like to talk about today. Then follow their topic.`;
-  return `${BASE}${focusBlock(focus)}\n\n${topicPart}`;
+  return `${BASE_T}${focusBlock(focus)}\n\n${topicPart}`;
 }
 
 export default async function handler(req, res) {
   if (!checkAccess(req, res)) return;
   try {
     const { mode = "topic", topic = null, focus = null, handle = null } = req.body || {};
+    const minutes = [10, 15, 20].includes(Number(req.body?.minutes)) ? Number(req.body.minutes) : 10;
 
     const config = {
       responseModalities: ["AUDIO"],
-      systemInstruction: buildInstruction({ mode, topic, focus }),
+      systemInstruction: buildInstruction({ mode, topic, focus, minutes }),
       speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: VOICE } } },
       inputAudioTranscription: {},
       outputAudioTranscription: {},

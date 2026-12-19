@@ -199,3 +199,8 @@ details.transcript summary { color: var(--muted); font-size: 14px; cursor: point
 .mini-btn { font-size: 13px; color: var(--muted); padding: 6px 0 0; margin-right: 14px; }
 .mini-btn.danger { color: var(--danger); }
 .list-intro { font-size: 14px; color: var(--muted); line-height: 1.5; margin: 4px 0 16px; }
+
+/* Session length selector */
+.segmented { display: flex; gap: 4px; padding: 4px; margin-top: 10px; background: var(--surface-2); border-radius: 14px; }
+.seg-btn { min-width: 76px; height: 38px; border-radius: 10px; font-size: 14px; font-weight: 600; color: var(--muted); }
+.seg-btn.active { background: var(--surface); color: var(--accent-2); box-shadow: 0 1px 3px rgba(28, 38, 33, .1); }

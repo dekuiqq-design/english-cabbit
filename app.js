@@ -1,7 +1,8 @@
 import { GoogleGenAI } from "https://esm.sh/@google/genai@3.11.0";
 import { pickRandom } from "./topics.js";
 
-const SESSION_SECONDS = 10 * 60;
+const DURATIONS = [10, 15, 20];   // session length options, minutes
+const DURATION_KEY = "eb_duration";
 const WRAP_UP_AT = 30;        // seconds left when Emma starts wrapping up
 const MAX_OVERTIME = 12;      // let Emma finish her goodbye
 const STORE_KEY = "eb_sessions_v1";
@@ -196,6 +197,27 @@ function renderHomeStats() {
   $("home-stats").textContent = `${list.length} session${list.length > 1 ? "s" : ""} · ${min} min of speaking`;
 }
 
+/* ---------------- session length ---------------- */
+
+function getDuration() {
+  const v = Number(localStorage.getItem(DURATION_KEY));
+  return DURATIONS.includes(v) ? v : DURATIONS[0];
+}
+
+function renderDuration() {
+  const cur = getDuration();
+  $("duration").innerHTML = DURATIONS.map(
+    (m) => `<button class="seg-btn ${m === cur ? "active" : ""}" data-min="${m}" role="radio" aria-checked="${m === cur}">${m} min</button>`
+  ).join("");
+}
+
+$("duration").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-min]");
+  if (!b) return;
+  localStorage.setItem(DURATION_KEY, b.dataset.min);
+  renderDuration();
+});
+
 /* ---------------- topics + interview setup ---------------- */
 
 let shownTopics = [];
@@ -360,7 +382,7 @@ function setCaption(text) {
 async function connect(handle) {
   const gen = ++S.gen;
   const topic = S.topic ? { title: S.topic.title, prompt: S.topic.prompt } : null;
-  const { token, model, config } = await api("/api/token", { mode: S.mode, topic, focus: S.focus, handle });
+  const { token, model, config } = await api("/api/token", { mode: S.mode, topic, focus: S.focus, handle, minutes: S.duration / 60 });
   const ai = new GoogleGenAI({ apiKey: token, httpOptions: { apiVersion: "v1alpha" } });
   const session = await ai.live.connect({
     model,
@@ -445,7 +467,7 @@ function elapsedSeconds() {
   const paused = S.pausedTotal + (S.paused ? now - S.pausedAt : 0);
   return Math.floor((now - S.startedAt - paused) / 1000);
 }
-const secondsLeft = () => Math.max(0, SESSION_SECONDS - elapsedSeconds());
+const secondsLeft = () => Math.max(0, S.duration - elapsedSeconds());
 
 function tick() {
   if (!S || S.ending || S.paused) return;
@@ -518,7 +540,7 @@ async function startSession({ mode, topic }) {
   const Ctx = window.AudioContext || window.webkitAudioContext;
   // Audio contexts must be created inside the tap, before any await (iOS requirement).
   S = {
-    mode, topic, focus: getFocus(),
+    mode, topic, focus: getFocus(), duration: getDuration() * 60,
     gen: 0, session: null, handle: null, reconnects: 0, reconnecting: false, ending: false,
     paused: false, pausedAt: 0, pausedTotal: 0, wrapSent: false, zeroAt: 0,
     transcript: [], userBuf: "", modelBuf: "", micLevel: 0,
@@ -528,7 +550,7 @@ async function startSession({ mode, topic }) {
   S.outCtx.resume();
 
   $("session-topic").textContent = topic ? `${topic.emoji} ${mode === "interview" ? "Interview: " : ""}${topic.title}` : "💬 Free talk";
-  $("timer").textContent = fmtTime(SESSION_SECONDS);
+  $("timer").textContent = fmtTime(S.duration);
   $("timer").classList.remove("low");
   $("status").textContent = "Connecting…";
   $("caption").textContent = "";
@@ -580,7 +602,7 @@ function endSession() {
   flushModel();
   teardown();
 
-  const durationSec = Math.min(SESSION_SECONDS, elapsedSeconds());
+  const durationSec = Math.min(S.duration, elapsedSeconds());
   const { transcript, topic, mode, focus } = S;
   S = null;
 
@@ -901,4 +923,5 @@ document.querySelectorAll("[data-back]").forEach((b) =>
   })
 );
 
+renderDuration();
 renderHomeStats();
