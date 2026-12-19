@@ -17,7 +17,8 @@
 ## Необов'язкові змінні
 
 - `LIVE_MODEL` — голосова модель (за замовчуванням `gemini-3.8-live`)
-- `TEXT_MODEL` — модель для підсумку й перекладу (за замовчуванням `gemini-3.5-flash`)
+- `TEXT_MODEL` — модель для підсумку й перекладу (за замовчуванням `gemini-3.6-flash`)
+- `TEXT_FALLBACKS` — запасні моделі через кому, якщо основна перевантажена (за замовчуванням `gemini-3.5-flash-lite,gemini-3.8-flash`)
 - `VOICE_NAME` — голос (за замовчуванням `Despina`; схожі альтернативи: `Sulafat`, `Vindemiatrix`, `Kore`)
 
 Після зміни змінних: Deployments → ⋯ → Redeploy.
