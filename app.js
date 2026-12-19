@@ -42,7 +42,7 @@ function esc(s) {
 function friendlyError(err) {
   const m = String(err?.message || err || "");
   if (err?.name === "NotAllowedError") return "Microphone access is blocked. Allow it in your browser settings.";
-  if (/503|UNAVAILABLE|high demand|overloaded/i.test(m)) return "Gemini is overloaded right now. Your session is saved — the summary will retry automatically, or tap Generate summary in a minute.";
+  if (/50[234]|UNAVAILABLE|high demand|overloaded|timed out/i.test(m)) return "Gemini is overloaded right now. Your session is saved — the summary will retry automatically, or tap Generate summary in a minute.";
   if (/429|RESOURCE_EXHAUSTED|quota/i.test(m)) return "The free Gemini limit is reached for now. Your session is saved — generate the summary later.";
   if (/GEMINI_API_KEY/.test(m)) return "GEMINI_API_KEY is missing in Vercel settings.";
   if (/Passcode/i.test(m)) return "Passcode required.";
@@ -737,7 +737,7 @@ async function generateSummary(id) {
   } catch (err) {
     errors[id] = err.message;
     // One automatic retry after a short pause if Gemini was just busy.
-    if (!autoRetried.has(id) && /503|UNAVAILABLE|high demand|overloaded|500|INTERNAL/i.test(String(err.message))) {
+    if (!autoRetried.has(id) && /50[0234]|UNAVAILABLE|high demand|overloaded|timed out|INTERNAL/i.test(String(err.message))) {
       autoRetried.add(id);
       setTimeout(() => generateSummary(id), 20000);
     }

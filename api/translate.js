@@ -1,7 +1,5 @@
 import { generateText, checkAccess, clip } from "../lib/common.js";
 
-export const config = { maxDuration: 60 };
-
 const INSTRUCTION = `Translate each text in the "texts" array into natural Ukrainian. Keep quoted English example phrases (the learner's words and the corrected versions) in English inside quotes, so the learner sees the original examples. Return JSON {"translations": [...]} with the translations in the same order.`;
 
 export default async function handler(req, res) {

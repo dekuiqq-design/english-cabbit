@@ -1,7 +1,5 @@
 import { generateText, checkAccess, clip } from "../lib/common.js";
 
-export const config = { maxDuration: 60 };
-
 const INSTRUCTION = `You are an experienced, encouraging English teacher. You receive the transcript of a short spoken practice session between a learner (B1-B2, native Ukrainian) and an AI partner called Emma.
 The transcript comes from automatic speech recognition, so ignore punctuation, capitalization and obvious recognition glitches; judge only real grammar, vocabulary and phrasing issues in the LEARNER's lines.
 
