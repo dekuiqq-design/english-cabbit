@@ -1,6 +1,6 @@
 import { LIVE_MODEL, VOICE, getClient, checkAccess, clip } from "../lib/common.js";
 
-const BASE = `You are Emma, a warm and curious English conversation partner. You are talking by voice with a Ukrainian speaker whose spoken English is around B1-B2. The goal is speaking practice that feels like a real, relaxed conversation.
+const BASE = `You are {NAME}, a warm and curious English conversation partner. You are talking by voice with a Ukrainian speaker whose spoken English is around B1-B2. The goal is speaking practice that feels like a real, relaxed conversation.
 
 How to talk:
 - Speak natural, clear English at a slightly slower than normal pace. Use B1-B2 vocabulary; now and then use one useful everyday phrase or idiom naturally.
@@ -14,7 +14,7 @@ How to talk:
 - Text messages in square brackets come from the app, not from the learner. They are silent stage directions: follow them and never read them aloud or mention them.
 - The session lasts about {MIN} minutes. If the learner says goodbye, say a warm one-sentence goodbye.`;
 
-const INTERVIEW = `You are Emma, a friendly but professional interviewer. You are running a realistic job interview by voice with a Ukrainian candidate whose spoken English is around B1-B2. The goal is interview practice in English.
+const INTERVIEW = `You are {NAME}, a friendly but professional interviewer. You are running a realistic job interview by voice with a Ukrainian candidate whose spoken English is around B1-B2. The goal is interview practice in English.
 
 How to interview:
 - Introduce yourself in one sentence as the interviewer for this role, then start with an easy warm-up question.
@@ -42,9 +42,16 @@ During the conversation, naturally use each phrase yourself at least once, in a 
   return out;
 }
 
-function buildInstruction({ mode, topic, focus, minutes }) {
-  const BASE_T = BASE.replace("{MIN}", minutes);
-  const INTERVIEW_T = INTERVIEW.replace("{MIN}", minutes);
+function personaBlock(persona) {
+  const p = clip(persona, 160).trim();
+  if (!p) return "";
+  return `\n\nYour character: ${p}
+Let this shape your tone, opinions and small talk, but always keep the rules above (short turns, English only, no corrections during the conversation, keep the learner talking). Stay kind and never offensive.`;
+}
+
+function buildInstruction({ mode, topic, focus, minutes, name, persona }) {
+  const BASE_T = BASE.replace("{MIN}", minutes).replace("{NAME}", name) + personaBlock(persona);
+  const INTERVIEW_T = INTERVIEW.replace("{MIN}", minutes).replace("{NAME}", name) + personaBlock(persona);
   if (mode === "interview") {
     const role = clip(topic?.title, 150) || "the role in the job description";
     const vacancy = clip(topic?.prompt, 4000);
@@ -69,10 +76,12 @@ export default async function handler(req, res) {
   try {
     const { mode = "topic", topic = null, focus = null, handle = null } = req.body || {};
     const minutes = [10, 15, 20].includes(Number(req.body?.minutes)) ? Number(req.body.minutes) : 10;
+    const name = clip(req.body?.partner?.name, 30).replace(/[^\p{L}\p{N} .'-]/gu, "").trim() || "Emma";
+    const persona = clip(req.body?.partner?.persona, 160);
 
     const config = {
       responseModalities: ["AUDIO"],
-      systemInstruction: buildInstruction({ mode, topic, focus, minutes }),
+      systemInstruction: buildInstruction({ mode, topic, focus, minutes, name, persona }),
       speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: VOICE } } },
       inputAudioTranscription: {},
       outputAudioTranscription: {},

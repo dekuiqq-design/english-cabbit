@@ -1,6 +1,6 @@
 import { generateText, checkAccess, clip } from "../lib/common.js";
 
-const INSTRUCTION = `You are an experienced, encouraging English teacher. You receive the transcript of a short spoken practice session between a learner (B1-B2, native Ukrainian) and an AI partner called Emma.
+const INSTRUCTION = `You are an experienced, encouraging English teacher. You receive the transcript of a short spoken practice session between a learner (B1-B2, native Ukrainian) and an AI conversation partner.
 The transcript comes from automatic speech recognition, so ignore punctuation, capitalization and obvious recognition glitches; judge only real grammar, vocabulary and phrasing issues in the LEARNER's lines.
 
 Return JSON with these fields:
@@ -41,7 +41,7 @@ export default async function handler(req, res) {
   try {
     const { transcript = [], topic = "", mode = "topic", knownIssues = [], targetPhrases = [] } = req.body || {};
     const lines = (Array.isArray(transcript) ? transcript : [])
-      .map((t) => `${t.role === "user" ? "Learner" : "Emma"}: ${clip(t.text, 2000)}`)
+      .map((t) => `${t.role === "user" ? "Learner" : "Partner"}: ${clip(t.text, 2000)}`)
       .join("\n");
 
     const issues = list(knownIssues, 20);

@@ -9,6 +9,7 @@ const STORE_KEY = "eb_sessions_v1";
 const PROFILE_KEY = "eb_profile_v1";
 const INTERVIEW_KEY = "eb_interview_v1";
 const PASS_KEY = "eb_passcode";
+const PARTNER_KEY = "eb_partner_v1";
 const LEARNED_AFTER = 3;      // a phrase counts as learned after you use it in 3 sessions
 
 const MSG_KICKOFF = "[The session has started. Greet the learner briefly and open the conversation.]";
@@ -197,6 +198,92 @@ function renderHomeStats() {
   $("home-stats").textContent = `${list.length} session${list.length > 1 ? "s" : ""} · ${min} min of speaking`;
 }
 
+/* ---------------- partner (photo, name, character) ---------------- */
+
+function loadPartner() {
+  try {
+    const p = JSON.parse(localStorage.getItem(PARTNER_KEY)) || {};
+    return { name: clean(p.name || "") || "Emma", persona: p.persona || "", photo: p.photo || null };
+  } catch { return { name: "Emma", persona: "", photo: null }; }
+}
+const partnerName = () => loadPartner().name;
+
+function applyOrbLook(orb, img, photo) {
+  orb.classList.toggle("photo", !!photo);
+  if (photo) img.src = photo; else img.removeAttribute("src");
+}
+
+function renderPartnerUI() {
+  const p = loadPartner();
+  $("partner-chip-name").textContent = p.name;
+  $("partner-chip-avatar").style.backgroundImage = p.photo ? `url("${p.photo}")` : "";
+  document.querySelectorAll(".partner-name").forEach((el) => (el.textContent = p.name));
+}
+
+// Center-crops the picture to a square (slightly towards the top, where faces usually are) and compresses it.
+function fileToAvatar(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const w = img.naturalWidth, h = img.naturalHeight, side = Math.min(w, h);
+      const sx = (w - side) / 2, sy = h > w ? (h - side) * 0.3 : 0;
+      const c = document.createElement("canvas");
+      c.width = c.height = 480;
+      c.getContext("2d").drawImage(img, sx, sy, side, side, 0, 0, 480, 480);
+      URL.revokeObjectURL(url);
+      resolve(c.toDataURL("image/jpeg", 0.85));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("Could not read this image. Try a JPG or PNG.")); };
+    img.src = url;
+  });
+}
+
+let draftPhoto = null;
+
+function openPartner() {
+  const p = loadPartner();
+  draftPhoto = p.photo;
+  $("partner-name").value = p.name === "Emma" && !localStorage.getItem(PARTNER_KEY) ? "" : p.name;
+  $("partner-persona").value = p.persona;
+  applyOrbLook($("partner-preview"), $("partner-preview-img"), draftPhoto);
+  $("btn-partner-reset").style.display = draftPhoto ? "" : "none";
+  show("partner");
+}
+
+$("btn-partner").addEventListener("click", openPartner);
+$("partner-file").addEventListener("change", async (e) => {
+  const file = e.target.files?.[0];
+  e.target.value = "";
+  if (!file) return;
+  try {
+    draftPhoto = await fileToAvatar(file);
+    applyOrbLook($("partner-preview"), $("partner-preview-img"), draftPhoto);
+    $("btn-partner-reset").style.display = "";
+  } catch (err) { toast(err.message); }
+});
+$("btn-partner-reset").addEventListener("click", () => {
+  draftPhoto = null;
+  applyOrbLook($("partner-preview"), $("partner-preview-img"), null);
+  $("btn-partner-reset").style.display = "none";
+});
+$("btn-partner-save").addEventListener("click", () => {
+  const data = {
+    name: clean($("partner-name").value).slice(0, 24) || "Emma",
+    persona: $("partner-persona").value.trim().slice(0, 160),
+    photo: draftPhoto,
+  };
+  try {
+    localStorage.setItem(PARTNER_KEY, JSON.stringify(data));
+  } catch {
+    toast("Not enough space to save this photo. Try a smaller one.");
+    return;
+  }
+  renderPartnerUI();
+  show("home");
+  toast(`Saved. You'll talk with ${data.name} next session.`);
+});
+
 /* ---------------- session length ---------------- */
 
 function getDuration() {
@@ -382,7 +469,7 @@ function setCaption(text) {
 async function connect(handle) {
   const gen = ++S.gen;
   const topic = S.topic ? { title: S.topic.title, prompt: S.topic.prompt } : null;
-  const { token, model, config } = await api("/api/token", { mode: S.mode, topic, focus: S.focus, handle, minutes: S.duration / 60 });
+  const { token, model, config } = await api("/api/token", { mode: S.mode, topic, focus: S.focus, handle, minutes: S.duration / 60, partner: { name: S.partner.name, persona: S.partner.persona } });
   const ai = new GoogleGenAI({ apiKey: token, httpOptions: { apiVersion: "v1alpha" } });
   const session = await ai.live.connect({
     model,
@@ -526,11 +613,19 @@ function animate() {
   const userTalking = !speaking && !S.paused && S.micLevel > 0.02;
   orb.classList.toggle("user", userTalking);
   orb.classList.toggle("idle", S.paused || (!speaking && !userTalking));
-  const scale = speaking ? 1 + Math.min(level * 3, 0.35) : userTalking ? 1 + Math.min(S.micLevel * 4, 0.3) : 1;
-  orb.style.setProperty("--s", scale.toFixed(3));
+  orb.classList.toggle("paused", S.paused);
+  if (S.partner.photo) {
+    // Photo mode: a pulsing ring around the picture follows the voice; the photo barely "breathes".
+    const ring = speaking ? 6 + Math.min(level * 70, 26) : userTalking ? 4 + Math.min(S.micLevel * 90, 18) : 0;
+    orb.style.setProperty("--ring", `${ring.toFixed(1)}px`);
+    orb.style.setProperty("--s", (speaking ? 1 + Math.min(level * 0.6, 0.04) : 1).toFixed(3));
+  } else {
+    const scale = speaking ? 1 + Math.min(level * 3, 0.35) : userTalking ? 1 + Math.min(S.micLevel * 4, 0.3) : 1;
+    orb.style.setProperty("--s", scale.toFixed(3));
+  }
   if (S.paused) $("status").textContent = "Paused";
   else if (!S.reconnecting && S.session) {
-    $("status").textContent = speaking ? "Emma is speaking…" : userTalking ? "Listening…" : "Your turn";
+    $("status").textContent = speaking ? `${S.partner.name} is speaking…` : userTalking ? "Listening…" : "Your turn";
   }
   S.raf = requestAnimationFrame(animate);
 }
@@ -540,7 +635,7 @@ async function startSession({ mode, topic }) {
   const Ctx = window.AudioContext || window.webkitAudioContext;
   // Audio contexts must be created inside the tap, before any await (iOS requirement).
   S = {
-    mode, topic, focus: getFocus(), duration: getDuration() * 60,
+    mode, topic, focus: getFocus(), duration: getDuration() * 60, partner: loadPartner(),
     gen: 0, session: null, handle: null, reconnects: 0, reconnecting: false, ending: false,
     paused: false, pausedAt: 0, pausedTotal: 0, wrapSent: false, zeroAt: 0,
     transcript: [], userBuf: "", modelBuf: "", micLevel: 0,
@@ -555,6 +650,7 @@ async function startSession({ mode, topic }) {
   $("status").textContent = "Connecting…";
   $("caption").textContent = "";
   $("orb").className = "orb idle";
+  applyOrbLook($("orb"), $("orb-img"), S.partner.photo);
   $("btn-pause").textContent = "Pause";
   $("btn-pause").classList.remove("paused");
   show("session");
@@ -604,6 +700,7 @@ function endSession() {
 
   const durationSec = Math.min(S.duration, elapsedSeconds());
   const { transcript, topic, mode, focus } = S;
+  const partnerNameAtSession = S.partner.name;
   S = null;
 
   const userWords = transcript.filter((t) => t.role === "user").reduce((n, t) => n + wordCount(t.text), 0);
@@ -622,6 +719,7 @@ function endSession() {
     durationSec,
     transcript,
     focus,
+    partnerName: partnerNameAtSession,
     summary: null,
     summaryUk: null,
   };
@@ -701,7 +799,7 @@ function renderSummary() {
   }
 
   const lines = (e.transcript || [])
-    .map((t) => `<p class="line ${t.role === "user" ? "user" : ""}"><b>${t.role === "user" ? "You" : "Emma"}:</b> ${esc(t.text)}</p>`)
+    .map((t) => `<p class="line ${t.role === "user" ? "user" : ""}"><b>${t.role === "user" ? "You" : esc(e.partnerName || "Emma")}:</b> ${esc(t.text)}</p>`)
     .join("");
 
   $("summary-body").innerHTML = `
@@ -723,7 +821,7 @@ function renderSummary() {
   document.querySelectorAll("[data-fix]").forEach((b) => {
     b.onclick = () => {
       const c = e.corrections[Number(b.dataset.fix)];
-      if (c && addPhrase(c.better)) toast("Added to My phrases. Emma will use it in your next sessions.");
+      if (c && addPhrase(c.better)) toast(`Added to My phrases. ${partnerName()} will use it in your next sessions.`);
       renderSummary();
     };
   });
@@ -830,7 +928,7 @@ function renderProgress() {
   const focus = new Set(getFocus().issues.map(norm));
   const sorted = all.sort(([, a], [, b]) => (!!a.resolved - !!b.resolved) || issueScore(b) - issueScore(a));
   $("progress-list").innerHTML =
-    `<p class="list-intro">Emma quietly steers conversations towards the top 3 so you practise them. Summaries track whether you're improving.</p>` +
+    `<p class="list-intro">${esc(partnerName())} quietly steers conversations towards the top 3 so you practise them. Summaries track whether you're improving.</p>` +
     sorted
       .map(([key, i]) => {
         const better = i.lastImproved && (!i.lastSeen || i.lastImproved > i.lastSeen);
@@ -869,13 +967,13 @@ $("progress-list").addEventListener("click", (e) => {
 function renderPhrases() {
   const p = loadProfile();
   if (!p.phrases.length) {
-    $("phrase-list").innerHTML = `<p class="empty">Add phrases you want to learn,<br/>or save them from session summaries.<br/>Emma will weave them into your conversations.</p>`;
+    $("phrase-list").innerHTML = `<p class="empty">Add phrases you want to learn,<br/>or save them from session summaries.<br/>${esc(partnerName())} will weave them into your conversations.</p>`;
     return;
   }
   const focus = new Set(getFocus().phrases.map(norm));
   const sorted = [...p.phrases].sort((a, b) => a.learned - b.learned || b.added.localeCompare(a.added));
   $("phrase-list").innerHTML =
-    `<p class="list-intro">Emma uses up to 3 phrases per session. A phrase is marked learned after you use it in ${LEARNED_AFTER} sessions.</p>` +
+    `<p class="list-intro">${esc(partnerName())} uses up to 3 phrases per session. A phrase is marked learned after you use it in ${LEARNED_AFTER} sessions.</p>` +
     sorted
       .map((x) => {
         const badge = x.learned
@@ -924,4 +1022,5 @@ document.querySelectorAll("[data-back]").forEach((b) =>
 );
 
 renderDuration();
+renderPartnerUI();
 renderHomeStats();
