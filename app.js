@@ -5,18 +5,21 @@ const DURATIONS = [10, 15, 20];   // session length options, minutes
 const DURATION_KEY = "eb_duration";
 const RECENT_KEY = "eb_recent_topics";
 const RECENT_TOPICS = 60;   // topics you talked about in the last 60 sessions are not offered again
-const WRAP_UP_AT = 30;        // seconds left when Emma starts wrapping up
-const MAX_OVERTIME = 12;      // let Emma finish her goodbye
+const WRAP_UP_AT = 15;        // seconds left when the partner starts wrapping up
+const MAX_OVERTIME = 12;      // let the partner (or you) finish the last sentence
 const STORE_KEY = "eb_sessions_v1";
 const PROFILE_KEY = "eb_profile_v1";
 const INTERVIEW_KEY = "eb_interview_v1";
 const PASS_KEY = "eb_passcode";
 const PARTNER_KEY = "eb_partner_v1";
+const USAGE_KEY = "eb_text_usage";
+const DAILY_TEXT_LIMIT = 20;  // Gemini free tier: requests per day for the summary model (resets at midnight Pacific time)
+const TEXT_PATHS = ["/api/summary", "/api/translate", "/api/persona"];
 const LEARNED_AFTER = 3;      // a phrase counts as learned after you use it in 3 sessions
 
 const MSG_KICKOFF = "[The session has started. Greet the learner briefly and open the conversation.]";
 const MSG_RESUME = "[The learner paused the session for a moment and is back now. Welcome them back in a few words and continue where you left off.]";
-const MSG_WRAP = "[About 30 seconds are left. In your next turn, react briefly to what the learner said, then wrap up warmly in one or two sentences and say goodbye. Do not ask a new question.]";
+const MSG_WRAP = "[The session is almost over. In your next turn, react briefly to what the learner just said, then say a warm goodbye in one short sentence. Do not ask a new question.]";
 
 /* ---------------- helpers ---------------- */
 
@@ -37,7 +40,7 @@ function show(name) {
     t.classList.toggle("active", on);
     t.setAttribute("aria-current", on ? "page" : "false");
   });
-  if (name === "home") renderHomeStats();
+  if (name === "home") { renderHomeStats(); renderQuota(); }
 }
 
 let toastTimer;
@@ -78,6 +81,7 @@ async function api(path, body) {
   }
   const data = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(data.error || `Request failed (${r.status})`);
+  if (TEXT_PATHS.includes(path)) countTextRequest();
   return data;
 }
 
@@ -104,6 +108,40 @@ const fmtTime = (sec) => `${String(Math.floor(sec / 60)).padStart(2, "0")}:${Str
 const fmtDate = (iso) =>
   new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+
+/* ---------------- daily limit (counted on this phone) ---------------- */
+
+// Gemini's daily limits reset at midnight Pacific time.
+const ptDay = (d = new Date()) => d.toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" });
+
+function loadUsage() {
+  try {
+    const u = JSON.parse(localStorage.getItem(USAGE_KEY)) || {};
+    return u.day === ptDay() ? u : { day: ptDay(), count: 0 };
+  } catch { return { day: ptDay(), count: 0 }; }
+}
+function countTextRequest() {
+  const u = loadUsage();
+  u.count += 1;
+  localStorage.setItem(USAGE_KEY, JSON.stringify(u));
+  renderQuota();
+}
+function resetTimeLocal() {
+  const now = new Date();
+  const pt = new Date(now.toLocaleString("en-US", { timeZone: "America/Los_Angeles" }));
+  const offset = now.getTime() - pt.getTime();
+  const nextMidnightPt = new Date(pt);
+  nextMidnightPt.setHours(24, 0, 0, 0);
+  return new Date(nextMidnightPt.getTime() + offset).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+}
+function renderQuota() {
+  const left = Math.max(0, DAILY_TEXT_LIMIT - loadUsage().count);
+  $("quota-fill").style.transform = `scaleX(${left / DAILY_TEXT_LIMIT})`;
+  $("quota").classList.toggle("low", left <= 3);
+  $("quota-text").textContent = left
+    ? `${left} of ${DAILY_TEXT_LIMIT} summaries left today`
+    : `Daily summaries used up. Resets at ${resetTimeLocal()}`;
+}
 
 /* ---------------- storage: sessions ---------------- */
 
@@ -456,6 +494,7 @@ async function setupMic() {
   node.port.onmessage = ({ data }) => {
     if (!S) return;
     S.micLevel = S.paused ? 0 : data.rms;
+    if (S.micLevel > 0.02) S.lastVoiceAt = Date.now();
     if (S.session && !S.reconnecting && !S.ending && !S.paused) {
       try {
         S.session.sendRealtimeInput({ audio: { data: b64FromBuffer(data.pcm), mimeType: "audio/pcm;rate=16000" } });
@@ -620,16 +659,19 @@ function tick() {
   $("timer").textContent = fmtTime(left);
   $("timer").classList.toggle("low", left <= 60);
 
-  if (!S.wrapSent && left <= WRAP_UP_AT && S.session) {
+  // Ask the partner to wrap up only in a natural pause: never while they are talking
+  // (a new message would cut them off) and not while you are mid-sentence.
+  const userTalking = Date.now() - (S.lastVoiceAt || 0) < 700;
+  if (!S.wrapSent && left <= WRAP_UP_AT && left > 0 && S.session && !isSpeaking() && !userTalking) {
     S.wrapSent = true;
     sendText(MSG_WRAP);
   }
   if (left <= 0) {
     S.zeroAt = S.zeroAt || Date.now();
     const overtime = (Date.now() - S.zeroAt) / 1000;
-    // Let Emma finish her goodbye before closing.
-    if (isSpeaking() && overtime < MAX_OVERTIME) return;
-    if (!isSpeaking() && overtime < 1.5) return;
+    // Let the partner finish the goodbye, and let you finish your sentence, before closing.
+    if ((isSpeaking() || userTalking) && overtime < MAX_OVERTIME) return;
+    if (overtime < 1.5) return;
     endSession();
   }
 }

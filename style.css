@@ -401,17 +401,11 @@ body.with-tabbar .screen { padding-bottom: calc(var(--tabbar-h) + env(safe-area-
   .tab:not(.active):hover .tab-pill { background: var(--fill); }
   /* keep titles clear of the icons; the home avatar sits just before them */
   .large-title { padding-right: 196px; position: relative; }
-  .large-title.home-title { justify-content: flex-start; gap: 10px; min-height: 44px; margin-top: 12px; padding-top: 0; }
-  .home-title .brand-logo { order: -1; width: 36px; height: 36px; }
-  .home-title h1 { font-size: 20px; line-height: 25px; font-weight: 700; letter-spacing: -0.01em; }
-  .home-title .name-full { display: none; }
-  .home-title .name-short { display: inline; }
 }
 
 /* Large titles on tab root screens */
 .tab-title { padding-top: 12px; padding-bottom: 6px; }
-.home-title { padding-top: 12px; }
-.name-short { display: none; }
+
 
 .seg-label { margin: 20px 0 8px; font-size: 13px; line-height: 18px; color: var(--label-2); text-align: center; }
 
@@ -429,6 +423,19 @@ body.festive .start-btn::after {
   filter: drop-shadow(0 2px 2px rgba(28, 38, 33, .12)); pointer-events: none;
 }
 @media (hover: hover) and (pointer: fine) {
-  .home-title .logo-wrap { order: -1; }
   .santa-hat { width: 30px; top: -12px; right: -9px; }
 }
+
+/* Compact brand row (mobile and desktop): cat-bunny + EngCab */
+.large-title.home-title { justify-content: flex-start; gap: 10px; min-height: 44px; margin-top: 12px; padding-top: 0; }
+.home-title .logo-wrap { order: -1; }
+.home-title .brand-logo { width: 36px; height: 36px; }
+.home-title h1 { font-size: 20px; line-height: 25px; font-weight: 700; letter-spacing: -0.01em; }
+.home-title .name-full { display: none; }
+
+/* Daily limit meter */
+.quota { display: flex; flex-direction: column; align-items: center; gap: 6px; margin-top: 6px; }
+.quota-bar { width: 140px; height: 4px; border-radius: 2px; background: var(--fill); overflow: hidden; }
+.quota-fill { display: block; height: 100%; width: 100%; border-radius: 2px; background: var(--accent); transform-origin: left; transition: transform .4s var(--ease); }
+.quota.low .quota-fill { background: var(--danger); }
+.quota-text { font-size: 13px; line-height: 18px; color: var(--label-2); text-align: center; }
