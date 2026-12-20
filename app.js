@@ -1090,6 +1090,59 @@ document.querySelectorAll(".tab").forEach((t) =>
   })
 );
 
+/* ---------------- holiday mood (auto: 1 Dec – 14 Jan) ---------------- */
+
+function isHolidaySeason(d = new Date()) {
+  const m = d.getMonth(), day = d.getDate();
+  return m === 11 || (m === 0 && day <= 14);
+}
+
+function startSnow() {
+  const canvas = $("snow");
+  const ctx = canvas.getContext("2d");
+  const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let w = 0, h = 0, dpr = 1, flakes = [];
+  const resize = () => {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    w = canvas.clientWidth; h = canvas.clientHeight;
+    canvas.width = w * dpr; canvas.height = h * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const count = Math.round((w * h) / 9000);
+    flakes = Array.from({ length: count }, () => ({
+      x: Math.random() * w, y: Math.random() * h,
+      r: 1 + Math.random() * 2.4, s: 0.25 + Math.random() * 0.55,
+      drift: Math.random() * Math.PI * 2, o: 0.35 + Math.random() * 0.45,
+    }));
+  };
+  const draw = () => {
+    ctx.clearRect(0, 0, w, h);
+    for (const f of flakes) {
+      ctx.beginPath();
+      ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(150, 172, 182, ${f.o})`;
+      ctx.fill();
+    }
+  };
+  const step = () => {
+    if (currentScreen === "home" && !document.hidden) {
+      for (const f of flakes) {
+        f.y += f.s; f.drift += 0.01; f.x += Math.sin(f.drift) * 0.3;
+        if (f.y > h + 4) { f.y = -4; f.x = Math.random() * w; }
+      }
+      draw();
+    }
+    requestAnimationFrame(step);
+  };
+  resize();
+  window.addEventListener("resize", resize);
+  if (still) draw(); else requestAnimationFrame(step);
+}
+
+if (isHolidaySeason()) {
+  document.body.classList.add("festive");
+  startSnow();
+}
+
 renderDuration();
 renderPartnerUI();
 show("home");
