@@ -325,10 +325,19 @@ function getDuration() {
 }
 
 function renderDuration() {
+  const box = $("duration");
+  if (!box.querySelector(".seg-btn")) {
+    box.innerHTML = `<span class="seg-thumb" aria-hidden="true"></span>` +
+      DURATIONS.map((m) => `<button class="seg-btn" data-min="${m}" role="radio">${m} min</button>`).join("");
+  }
   const cur = getDuration();
-  $("duration").innerHTML = DURATIONS.map(
-    (m) => `<button class="seg-btn ${m === cur ? "active" : ""}" data-min="${m}" role="radio" aria-checked="${m === cur}">${m} min</button>`
-  ).join("");
+  box.querySelectorAll(".seg-btn").forEach((b) => {
+    const on = Number(b.dataset.min) === cur;
+    b.classList.toggle("active", on);
+    b.setAttribute("aria-checked", on);
+  });
+  // The white thumb glides to the selected option (CSS transition on transform).
+  box.style.setProperty("--seg-index", DURATIONS.indexOf(cur));
 }
 
 $("duration").addEventListener("click", (e) => {
