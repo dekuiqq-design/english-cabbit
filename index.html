@@ -19,8 +19,8 @@
 
     <!-- HOME -->
     <section class="screen active" id="screen-home">
-      <header class="topbar">
-        <div class="brand"><img class="brand-logo" src="/logo.png" alt="" />English Cabbit</div>
+      <header class="navbar home-nav">
+        <span></span>
         <div class="topbar-actions">
           <button class="icon-btn" id="btn-phrases" aria-label="My phrases">
             <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1z"/></svg>
@@ -33,6 +33,7 @@
           </button>
         </div>
       </header>
+      <div class="large-title"><h1>English Cabbit</h1><img class="brand-logo" src="/logo.png" alt="" /></div>
       <div class="home-center">
         <button class="start-btn" id="btn-start">
           <span class="start-ring"></span>
@@ -50,40 +51,39 @@
 
     <!-- TOPICS -->
     <section class="screen" id="screen-topics">
-      <header class="topbar">
-        <button class="icon-btn" data-back="home" aria-label="Back">
-          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
-        </button>
+      <header class="navbar">
+        <button class="nav-back" data-back="home"><svg viewBox="0 0 12 20" width="12" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2 2 10l8 8"/></svg><span>Back</span></button>
         <div class="title">What shall we talk about?</div>
         <button class="icon-btn" id="btn-shuffle" aria-label="Shuffle topics">
           <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5"/><path d="M4 20L21 3"/><path d="M21 16v5h-5"/><path d="M15 15l6 6"/><path d="M4 4l5 5"/></svg>
         </button>
       </header>
-      <div class="topic-list" id="topic-list"></div>
-      <div class="topic-extra">
-        <button class="topic-card soft" id="btn-interview">
+      <div class="group topic-list" id="topic-list"></div>
+      <p class="group-header">Or choose a format</p>
+      <div class="group topic-extra">
+        <button class="topic-card" id="btn-interview">
           <span class="topic-emoji">🧑‍💼</span>
           <span class="topic-text">
             <span class="topic-title">Job interview</span>
             <span class="topic-hint">Practice an interview for a specific vacancy</span>
           </span>
+          <svg class="chev" viewBox="0 0 8 14" width="8" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m1 1 6 6-6 6"/></svg>
         </button>
-        <button class="topic-card soft" id="btn-free">
+        <button class="topic-card" id="btn-free">
           <span class="topic-emoji">💬</span>
           <span class="topic-text">
             <span class="topic-title">Free talk</span>
             <span class="topic-hint">I have my own topic in mind</span>
           </span>
+          <svg class="chev" viewBox="0 0 8 14" width="8" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m1 1 6 6-6 6"/></svg>
         </button>
       </div>
     </section>
 
     <!-- INTERVIEW SETUP -->
     <section class="screen" id="screen-interview">
-      <header class="topbar">
-        <button class="icon-btn" data-back="topics" aria-label="Back">
-          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
-        </button>
+      <header class="navbar">
+        <button class="nav-back" data-back="topics"><svg viewBox="0 0 12 20" width="12" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2 2 10l8 8"/></svg><span>Back</span></button>
         <div class="title">Job interview</div>
         <span class="icon-btn ghost"></span>
       </header>
@@ -119,10 +119,8 @@
 
     <!-- SUMMARY -->
     <section class="screen" id="screen-summary">
-      <header class="topbar">
-        <button class="icon-btn" data-back="home" aria-label="Close">
-          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
-        </button>
+      <header class="navbar">
+        <button class="nav-back plain" data-back="home"><span>Close</span></button>
         <div class="title">Session summary</div>
         <span class="icon-btn ghost"></span>
       </header>
@@ -131,10 +129,8 @@
 
     <!-- ARCHIVE -->
     <section class="screen" id="screen-archive">
-      <header class="topbar">
-        <button class="icon-btn" data-back="home" aria-label="Back">
-          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
-        </button>
+      <header class="navbar">
+        <button class="nav-back" data-back="home"><svg viewBox="0 0 12 20" width="12" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2 2 10l8 8"/></svg><span>Back</span></button>
         <div class="title">Archive</div>
         <span class="icon-btn ghost"></span>
       </header>
@@ -143,10 +139,8 @@
 
     <!-- PROGRESS (mistake memory) -->
     <section class="screen" id="screen-progress">
-      <header class="topbar">
-        <button class="icon-btn" data-back="home" aria-label="Back">
-          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
-        </button>
+      <header class="navbar">
+        <button class="nav-back" data-back="home"><svg viewBox="0 0 12 20" width="12" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2 2 10l8 8"/></svg><span>Back</span></button>
         <div class="title">My weak spots</div>
         <span class="icon-btn ghost"></span>
       </header>
@@ -155,10 +149,8 @@
 
     <!-- PHRASES -->
     <section class="screen" id="screen-phrases">
-      <header class="topbar">
-        <button class="icon-btn" data-back="home" aria-label="Back">
-          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
-        </button>
+      <header class="navbar">
+        <button class="nav-back" data-back="home"><svg viewBox="0 0 12 20" width="12" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2 2 10l8 8"/></svg><span>Back</span></button>
         <div class="title">My phrases</div>
         <span class="icon-btn ghost"></span>
       </header>
@@ -172,10 +164,8 @@
 
     <!-- PARTNER (look, name, character) -->
     <section class="screen" id="screen-partner">
-      <header class="topbar">
-        <button class="icon-btn" data-back="home" aria-label="Back">
-          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
-        </button>
+      <header class="navbar">
+        <button class="nav-back" data-back="home"><svg viewBox="0 0 12 20" width="12" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2 2 10l8 8"/></svg><span>Back</span></button>
         <div class="title">Your partner</div>
         <span class="icon-btn ghost"></span>
       </header>

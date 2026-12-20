@@ -339,6 +339,7 @@ function renderTopics(exclude = []) {
       (t, i) => `<button class="topic-card" data-i="${i}">
         <span class="topic-emoji">${t.emoji}</span>
         <span class="topic-text"><span class="topic-title">${esc(t.title)}</span><span class="topic-hint">${esc(t.prompt)}</span></span>
+        <svg class="chev" viewBox="0 0 8 14" width="8" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m1 1 6 6-6 6"/></svg>
       </button>`
     )
     .join("");
@@ -780,7 +781,7 @@ function renderSummary() {
   if (e.summary) {
     const tLabel = translating.has(e.id) ? "Перекладаю…" : view.uk ? "Show in English" : "Перекласти українською";
     main += `<div class="card"><p class="summary-text">${esc(uk ? e.summaryUk : e.summary)}</p></div>
-      <div class="btn-row"><button class="btn" id="btn-translate" ${translating.has(e.id) ? "disabled" : ""}>${tLabel}</button></div>`;
+      <div class="btn-row"><button class="btn tinted" id="btn-translate" ${translating.has(e.id) ? "disabled" : ""}>${tLabel}</button></div>`;
 
     if (e.interviewFeedback) {
       main += `<div class="section-title">Interview feedback</div>
@@ -789,16 +790,16 @@ function renderSummary() {
 
     if (e.corrections?.length) {
       const saved = new Set(loadProfile().phrases.map((p) => norm(p.text)));
-      main += `<div class="section-title">You said → Better</div>` +
+      main += `<div class="section-title">Corrections</div><div class="group">` +
         e.corrections
           .map((c, i) => {
             const done = saved.has(norm(c.better));
-            return `<div class="card fix">
+            return `<div class="row fix">
               <div class="fix-text"><span class="fix-said">${esc(c.said)}</span><br/><span class="fix-better">${esc(c.better)}</span></div>
               <button class="save-btn ${done ? "done" : ""}" data-fix="${i}" ${done ? "disabled" : ""}>${done ? "Saved" : "＋ Learn"}</button>
             </div>`;
           })
-          .join("");
+          .join("") + `</div>`;
     }
 
     const chips = [];
@@ -818,7 +819,7 @@ function renderSummary() {
     main = `<div class="card loading"><div class="spinner"></div>Analyzing your session…</div>`;
   } else {
     main = `<div class="card"><p class="summary-text">${esc(errors[e.id] ? friendlyError({ message: errors[e.id] }) : "Summary is not ready yet.")}</p></div>
-      <div class="btn-row"><button class="btn" id="btn-retry">Generate summary</button></div>`;
+      <div class="btn-row"><button class="btn tinted" id="btn-retry">Generate summary</button></div>`;
   }
 
   const lines = (e.transcript || [])
@@ -826,11 +827,11 @@ function renderSummary() {
     .join("");
 
   $("summary-body").innerHTML = `
-    <div class="meta">${e.emoji} ${esc(e.topic)} · ${fmtDate(e.date)} · ${min} min</div>
+    <div class="meta"><span class="meta-title">${e.emoji} ${esc(e.topic)}</span><span class="meta-sub">${fmtDate(e.date)}, ${min} min</span></div>
     ${main}
     ${lines ? `<details class="transcript"><summary>Show transcript</summary>${lines}</details>` : ""}
     <div class="btn-row"><button class="btn primary" id="btn-done">Done</button></div>
-    <button class="link-danger" id="btn-delete">Delete this session</button>`;
+    <button class="btn plain danger" id="btn-delete">Delete session</button>`;
 
   $("btn-done").onclick = () => show(view.back === "archive" ? (renderArchive(), "archive") : "home");
   $("btn-delete").onclick = () => {
@@ -922,15 +923,15 @@ function renderArchive() {
     $("archive-list").innerHTML = `<p class="empty">No sessions yet.<br/>Your summaries will appear here.</p>`;
     return;
   }
-  $("archive-list").innerHTML = list
+  $("archive-list").innerHTML = `<div class="group">` + list
     .map(
-      (e) => `<button class="card arch-item" data-id="${e.id}">
-        <div class="arch-head"><span>${fmtDate(e.date)}</span><span>${Math.max(1, Math.round(e.durationSec / 60))} min</span></div>
-        <div class="arch-topic">${e.emoji} ${esc(e.topic)}</div>
-        <div class="arch-preview">${esc(e.summary || "Summary not generated yet — tap to create it")}</div>
+      (e) => `<button class="row arch-item" data-id="${e.id}">
+        <div class="arch-head"><span class="arch-topic">${e.emoji} ${esc(e.topic)}</span><span>${fmtDate(e.date)}</span></div>
+        <div class="arch-preview">${esc(e.summary || "No summary yet. Tap to create it.")}</div>
+        <svg class="chev" viewBox="0 0 8 14" width="8" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m1 1 6 6-6 6"/></svg>
       </button>`
     )
-    .join("");
+    .join("") + `</div>`;
 }
 
 $("btn-archive").addEventListener("click", () => { renderArchive(); show("archive"); });
@@ -951,7 +952,7 @@ function renderProgress() {
   const focus = new Set(getFocus().issues.map(norm));
   const sorted = all.sort(([, a], [, b]) => (!!a.resolved - !!b.resolved) || issueScore(b) - issueScore(a));
   $("progress-list").innerHTML =
-    `<p class="list-intro">${esc(partnerName())} quietly steers conversations towards the top 3 so you practise them. Summaries track whether you're improving.</p>` +
+    `<p class="list-intro">${esc(partnerName())} quietly steers conversations towards the top 3 so you practise them. Summaries track whether you're improving.</p><div class="group">` +
     sorted
       .map(([key, i]) => {
         const better = i.lastImproved && (!i.lastSeen || i.lastImproved > i.lastSeen);
@@ -962,7 +963,7 @@ function renderProgress() {
           : better
           ? `<span class="badge">Getting better</span>`
           : "";
-        return `<div class="card item">
+        return `<div class="row item">
           <div class="item-head"><span class="item-title">${esc(i.label)}</span>${badge}</div>
           <div class="item-meta">Seen in ${i.count} session${i.count > 1 ? "s" : ""}${i.improved ? ` · correct ${i.improved}×` : ""}</div>
           ${i.example ? `<div class="item-meta"><span class="fix-said">${esc(i.example)}</span> → <span class="fix-better">${esc(i.better || "")}</span></div>` : ""}
@@ -970,7 +971,7 @@ function renderProgress() {
           <button class="mini-btn danger" data-del-issue="${esc(key)}">Delete</button>
         </div>`;
       })
-      .join("");
+      .join("") + `</div>`;
 }
 
 $("btn-progress").addEventListener("click", () => { renderProgress(); show("progress"); });
@@ -996,7 +997,7 @@ function renderPhrases() {
   const focus = new Set(getFocus().phrases.map(norm));
   const sorted = [...p.phrases].sort((a, b) => a.learned - b.learned || b.added.localeCompare(a.added));
   $("phrase-list").innerHTML =
-    `<p class="list-intro">${esc(partnerName())} uses up to 3 phrases per session. A phrase is marked learned after you use it in ${LEARNED_AFTER} sessions.</p>` +
+    `<p class="list-intro">${esc(partnerName())} uses up to 3 phrases per session. A phrase is marked learned after you use it in ${LEARNED_AFTER} sessions.</p><div class="group">` +
     sorted
       .map((x) => {
         const badge = x.learned
@@ -1004,14 +1005,14 @@ function renderPhrases() {
           : focus.has(norm(x.text))
           ? `<span class="badge">Next session</span>`
           : "";
-        return `<div class="card item">
+        return `<div class="row item">
           <div class="item-head"><span class="item-title">${esc(x.text)}</span>${badge}</div>
           <div class="item-meta">Used ${x.uses || 0}/${LEARNED_AFTER}</div>
           <button class="mini-btn" data-learn="${x.id}">${x.learned ? "Practise again" : "Mark as learned"}</button>
           <button class="mini-btn danger" data-del-phrase="${x.id}">Delete</button>
         </div>`;
       })
-      .join("");
+      .join("") + `</div>`;
 }
 
 $("btn-phrases").addEventListener("click", () => { renderPhrases(); show("phrases"); });
