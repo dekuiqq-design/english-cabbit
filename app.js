@@ -556,9 +556,10 @@ function flushModel() {
   if (text) S.transcript.push({ role: "model", text });
   S.modelBuf = "";
 }
-function setCaption(text) {
-  const words = clean(text).split(" ");
-  $("caption").textContent = words.slice(-28).join(" ");
+function setCaption(text, who) {
+  const words = clean(text).split(" ").slice(-26).join(" ");
+  const el = $("caption");
+  el.innerHTML = `<b class="cap-who ${who === "user" ? "you" : "partner"}">${who === "user" ? "You" : esc(S.partner.name)}</b> ${esc(words)}`;
 }
 
 /* ---------------- live session ---------------- */
@@ -598,12 +599,12 @@ function handleMessage(msg, gen) {
   if (sc.inputTranscription?.text) {
     if (S.modelBuf.trim()) flushModel();
     S.userBuf += sc.inputTranscription.text;
-    setCaption(S.userBuf);
+    setCaption(S.userBuf, "user");
   }
   if (sc.outputTranscription?.text) {
     if (S.userBuf.trim()) flushUser();
     S.modelBuf += sc.outputTranscription.text;
-    setCaption(S.modelBuf);
+    setCaption(S.modelBuf, "model");
   }
   for (const part of sc.modelTurn?.parts || []) {
     if (part.inlineData?.data && /^audio/.test(part.inlineData.mimeType || "audio")) playChunk(part.inlineData.data);
@@ -676,10 +677,11 @@ function tick() {
   }
 }
 
-function togglePause() {
+function togglePause(silent = false) {
   if (!S || S.ending || !S.startedAt) return;
   const btn = $("btn-pause");
   if (!S.paused) {
+    S.autoPaused = false;
     S.paused = true;
     S.pausedAt = Date.now();
     stopPlayback();
@@ -692,11 +694,52 @@ function togglePause() {
   } else {
     S.pausedTotal += Date.now() - S.pausedAt;
     S.paused = false;
+    S.autoPaused = false;
+    // iOS suspends audio when the app goes to the background; wake it up again.
+    S.inCtx?.resume?.();
+    S.outCtx?.resume?.();
     btn.textContent = "Pause";
     btn.classList.remove("paused");
-    sendText(MSG_RESUME);
+    if (!silent) sendText(MSG_RESUME);
   }
 }
+
+// End with a short undo window instead of ending instantly (protects from accidental taps).
+const UNDO_SECONDS = 5;
+function requestEnd() {
+  if (!S || S.ending) return;
+  if (!S.startedAt) { endSession(); return; } // still connecting: nothing to lose
+  if (S.endPending) return;
+  S.wasPausedBeforeEnd = S.paused;
+  if (!S.paused) togglePause();
+  S.endPending = true;
+  $("session-actions").classList.add("ending");
+  const fill = $("undo-fill");
+  fill.style.transition = "none";
+  fill.style.transform = "scaleX(1)";
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    fill.style.transition = `transform ${UNDO_SECONDS}s linear`;
+    fill.style.transform = "scaleX(0)";
+  }));
+  S.endTimer = setTimeout(() => endSession(), UNDO_SECONDS * 1000);
+}
+function cancelEnd() {
+  if (!S || !S.endPending) return;
+  clearTimeout(S.endTimer);
+  S.endPending = false;
+  $("session-actions").classList.remove("ending");
+  if (!S.wasPausedBeforeEnd && S.paused) togglePause(true); // quick undo: carry on without a "welcome back"
+}
+
+document.addEventListener("visibilitychange", () => {
+  if (!S || S.ending || !S.startedAt) return;
+  if (document.hidden && !S.paused) {
+    togglePause();
+    S.autoPaused = true;
+  } else if (!document.hidden && S.autoPaused) {
+    toast("Paused while you were away. Tap Resume when you're ready.");
+  }
+});
 
 function animate() {
   if (!S || S.ending) return;
@@ -751,6 +794,7 @@ async function startSession({ mode, topic }) {
   $("caption").textContent = "";
   $("orb").className = "orb idle";
   applyOrbLook($("orb"), $("orb-img"), S.partner.photo);
+  $("session-actions").classList.remove("ending");
   $("btn-pause").textContent = "Pause";
   $("btn-pause").classList.remove("paused");
   show("session");
@@ -794,6 +838,7 @@ function teardown() {
 function endSession() {
   if (!S || S.ending) return;
   S.ending = true;
+  clearTimeout(S.endTimer);
   flushUser();
   flushModel();
   teardown();
@@ -829,7 +874,8 @@ function endSession() {
   generateSummary(entry.id);
 }
 
-$("btn-end").addEventListener("click", () => endSession());
+$("btn-end").addEventListener("click", () => requestEnd());
+$("btn-undo-end").addEventListener("click", () => cancelEnd());
 $("btn-pause").addEventListener("click", () => togglePause());
 
 /* ---------------- summary ---------------- */
@@ -846,6 +892,22 @@ function openSummary(id, back) {
   view.uk = false;
   renderSummary();
   show("summary");
+}
+
+function sessionStats(e) {
+  const words = (role) => (e.transcript || []).filter((t) => t.role === role).reduce((n, t) => n + wordCount(t.text), 0);
+  const you = words("user"), partner = words("model");
+  const share = you + partner ? Math.round((you / (you + partner)) * 100) : 0;
+  return { you, share, streak: streakDays() };
+}
+
+// Consecutive days (ending today) with at least one saved session.
+function streakDays() {
+  const days = new Set(loadEntries().map((x) => new Date(x.date).toDateString()));
+  let n = 0;
+  const d = new Date();
+  while (days.has(d.toDateString())) { n++; d.setDate(d.getDate() - 1); }
+  return n;
 }
 
 function renderSummary() {
@@ -882,7 +944,7 @@ function renderSummary() {
     const chips = [];
     for (const label of e.improved || []) chips.push(`<span class="chip">✓ ${esc(label)}</span>`);
     for (const is of e.issues || []) chips.push(`<span class="chip warn">${esc(is.label)}</span>`);
-    if (chips.length) main += `<div class="section-title">Weak spots</div><div class="chips">${chips.join("")}</div>`;
+    if (chips.length) main += `<div class="section-title">Focus areas</div><div class="chips">${chips.join("")}</div>`;
 
     const targets = e.focus?.phrases || [];
     if (targets.length) {
@@ -903,8 +965,16 @@ function renderSummary() {
     .map((t) => `<p class="line ${t.role === "user" ? "user" : ""}"><b>${t.role === "user" ? "You" : esc(e.partnerName || "Emma")}:</b> ${esc(t.text)}</p>`)
     .join("");
 
+  const st = sessionStats(e);
+  const stats = `<div class="stats">
+      <div class="stat"><span class="stat-value">${st.you}</span><span class="stat-label">words you said</span></div>
+      <div class="stat"><span class="stat-value">${st.share}%</span><span class="stat-label">of the talking was you</span></div>
+      <div class="stat"><span class="stat-value">${st.streak || 1}</span><span class="stat-label">day${(st.streak || 1) > 1 ? "s" : ""} in a row</span></div>
+    </div>`;
+
   $("summary-body").innerHTML = `
     <div class="meta"><span class="meta-title">${e.emoji} ${esc(e.topic)}</span><span class="meta-sub">${fmtDate(e.date)}, ${min} min</span></div>
+    ${stats}
     ${main}
     ${lines ? `<details class="transcript"><summary>Show transcript</summary>${lines}</details>` : ""}
     <div class="btn-row"><button class="btn primary" id="btn-done">Done</button></div>
@@ -1023,7 +1093,7 @@ function renderProgress() {
   const p = loadProfile();
   const all = Object.entries(p.issues);
   if (!all.length) {
-    $("progress-list").innerHTML = `<p class="empty">Nothing here yet.<br/>After each session, recurring mistakes<br/>will be collected here.</p>`;
+    $("progress-list").innerHTML = `<p class="empty">Nothing here yet.<br/>After each session, the things worth<br/>practising will be collected here.</p>`;
     return;
   }
   const focus = new Set(getFocus().issues.map(norm));
@@ -1058,7 +1128,7 @@ $("progress-list").addEventListener("click", (e) => {
   if (!r && !d) return;
   const p = loadProfile();
   if (r && p.issues[r.dataset.resolve]) p.issues[r.dataset.resolve].resolved = !p.issues[r.dataset.resolve].resolved;
-  if (d && confirm("Delete this weak spot?")) delete p.issues[d.dataset.delIssue];
+  if (d && confirm("Remove this focus area?")) delete p.issues[d.dataset.delIssue];
   saveProfile(p);
   renderProgress();
 });
