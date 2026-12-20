@@ -110,7 +110,7 @@ button:disabled { cursor: default; }
 /* Segmented control: one white thumb that glides between options */
 .segmented {
   position: relative; display: grid; grid-template-columns: repeat(3, 84px);
-  padding: 2px; margin-top: 18px; background: var(--fill); border-radius: 9px; --seg-index: 0;
+  padding: 2px; margin-top: 0; background: var(--fill); border-radius: 9px; --seg-index: 0;
 }
 .seg-thumb {
   position: absolute; top: 2px; left: 2px; width: 84px; height: 30px; border-radius: 7px;
@@ -412,3 +412,5 @@ body.with-tabbar .screen { padding-bottom: calc(var(--tabbar-h) + env(safe-area-
 .tab-title { padding-top: 12px; padding-bottom: 6px; }
 .home-title { padding-top: 12px; }
 .name-short { display: none; }
+
+.seg-label { margin: 20px 0 8px; font-size: 13px; line-height: 18px; color: var(--label-2); text-align: center; }

@@ -3,6 +3,8 @@ import { pickRandom } from "./topics.js";
 
 const DURATIONS = [10, 15, 20];   // session length options, minutes
 const DURATION_KEY = "eb_duration";
+const RECENT_KEY = "eb_recent_topics";
+const RECENT_TOPICS = 60;   // topics you talked about in the last 60 sessions are not offered again
 const WRAP_UP_AT = 30;        // seconds left when Emma starts wrapping up
 const MAX_OVERTIME = 12;      // let Emma finish her goodbye
 const STORE_KEY = "eb_sessions_v1";
@@ -350,9 +352,22 @@ $("duration").addEventListener("click", (e) => {
 /* ---------------- topics + interview setup ---------------- */
 
 let shownTopics = [];
+let seenInPicker = new Set(); // topics already shown since you opened the picker
 
-function renderTopics(exclude = []) {
-  shownTopics = pickRandom(3, exclude);
+function recentTopics() {
+  try { return JSON.parse(localStorage.getItem(RECENT_KEY)) || []; } catch { return []; }
+}
+function rememberTopic(title) {
+  const list = [title, ...recentTopics().filter((t) => t !== title)].slice(0, RECENT_TOPICS);
+  localStorage.setItem(RECENT_KEY, JSON.stringify(list));
+}
+
+function renderTopics() {
+  // Skip recently discussed topics and anything already shown in this picker.
+  let picked = pickRandom(3, [...recentTopics(), ...seenInPicker]);
+  if (picked.some((t) => seenInPicker.has(t.title))) { seenInPicker = new Set(); picked = pickRandom(3, recentTopics()); }
+  shownTopics = picked;
+  shownTopics.forEach((t) => seenInPicker.add(t.title));
   $("topic-list").innerHTML = shownTopics
     .map(
       (t, i) => `<button class="topic-card" data-i="${i}">
@@ -364,8 +379,8 @@ function renderTopics(exclude = []) {
     .join("");
 }
 
-$("btn-start").addEventListener("click", () => { renderTopics(); show("topics"); });
-$("btn-shuffle").addEventListener("click", () => renderTopics(shownTopics.map((t) => t.title)));
+$("btn-start").addEventListener("click", () => { seenInPicker = new Set(); renderTopics(); show("topics"); });
+$("btn-shuffle").addEventListener("click", () => renderTopics());
 $("topic-list").addEventListener("click", (e) => {
   const card = e.target.closest(".topic-card");
   if (card) startSession({ mode: "topic", topic: shownTopics[Number(card.dataset.i)] });
@@ -753,6 +768,7 @@ function endSession() {
     return;
   }
 
+  if (mode === "topic" && topic) rememberTopic(topic.title);
   const entry = {
     id: Date.now().toString(36),
     date: new Date().toISOString(),
