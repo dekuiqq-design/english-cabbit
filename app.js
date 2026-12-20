@@ -102,6 +102,8 @@ function bufferFromB64(b64) {
 }
 
 const clean = (s) => s.replace(/\s+/g, " ").trim();
+const normText = (s) => String(s || "").toLowerCase().replace(/[^\p{L}\p{N}' ]+/gu, " ").replace(/\s+/g, " ").trim();
+const isRealFix = (said, better) => normText(said) && normText(better) && normText(said) !== normText(better);
 const norm = (s) => clean(String(s || "")).toLowerCase();
 const wordCount = (s) => (s.trim() ? s.trim().split(/\s+/).length : 0);
 const fmtTime = (sec) => `${String(Math.floor(sec / 60)).padStart(2, "0")}:${String(sec % 60).padStart(2, "0")}`;
@@ -927,10 +929,11 @@ function renderSummary() {
         <div class="card"><p class="summary-text">${esc(uk && e.feedbackUk ? e.feedbackUk : e.interviewFeedback)}</p></div>`;
     }
 
-    if (e.corrections?.length) {
+    const fixes = (e.corrections || []).filter((c) => isRealFix(c.said, c.better));
+    if (fixes.length) {
       const saved = new Set(loadProfile().phrases.map((p) => norm(p.text)));
       main += `<div class="section-title">Corrections</div><div class="group">` +
-        e.corrections
+        fixes
           .map((c, i) => {
             const done = saved.has(norm(c.better));
             return `<div class="row fix">
@@ -991,7 +994,7 @@ function renderSummary() {
   $("btn-translate") && ($("btn-translate").onclick = () => toggleTranslation(e.id));
   document.querySelectorAll("[data-fix]").forEach((b) => {
     b.onclick = () => {
-      const c = e.corrections[Number(b.dataset.fix)];
+      const c = (e.corrections || []).filter((x) => isRealFix(x.said, x.better))[Number(b.dataset.fix)];
       if (c && addPhrase(c.better)) toast(`Added to My phrases. ${partnerName()} will use it in your next sessions.`);
       renderSummary();
     };
@@ -1113,7 +1116,7 @@ function renderProgress() {
         return `<div class="row item">
           <div class="item-head"><span class="item-title">${esc(i.label)}</span>${badge}</div>
           <div class="item-meta">Seen in ${i.count} session${i.count > 1 ? "s" : ""}${i.improved ? ` · correct ${i.improved}×` : ""}</div>
-          ${i.example ? `<div class="item-meta"><span class="fix-said">${esc(i.example)}</span> → <span class="fix-better">${esc(i.better || "")}</span></div>` : ""}
+          ${isRealFix(i.example, i.better) ? `<div class="item-meta"><span class="fix-said">${esc(i.example)}</span> → <span class="fix-better">${esc(i.better || "")}</span></div>` : ""}
           <button class="mini-btn" data-resolve="${esc(key)}">${i.resolved ? "Practise again" : "Mark as learned"}</button>
           <button class="mini-btn danger" data-del-issue="${esc(key)}">Delete</button>
         </div>`;
