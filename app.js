@@ -21,10 +21,20 @@ const MSG_WRAP = "[About 30 seconds are left. In your next turn, react briefly t
 const $ = (id) => document.getElementById(id);
 let currentScreen = "home";
 
+const TAB_SCREENS = ["home", "phrases", "progress", "archive"];
+
 function show(name) {
   document.querySelectorAll(".screen").forEach((s) => s.classList.remove("active"));
   $(`screen-${name}`).classList.add("active");
   currentScreen = name;
+  // Bottom tab bar: visible only on the four root sections, like an iOS tab bar.
+  const isTab = TAB_SCREENS.includes(name);
+  document.body.classList.toggle("with-tabbar", isTab);
+  document.querySelectorAll(".tab").forEach((t) => {
+    const on = t.dataset.tab === name;
+    t.classList.toggle("active", on);
+    t.setAttribute("aria-current", on ? "page" : "false");
+  });
   if (name === "home") renderHomeStats();
 }
 
@@ -934,7 +944,7 @@ function renderArchive() {
     .join("") + `</div>`;
 }
 
-$("btn-archive").addEventListener("click", () => { renderArchive(); show("archive"); });
+
 $("archive-list").addEventListener("click", (e) => {
   const item = e.target.closest(".arch-item");
   if (item) openSummary(item.dataset.id, "archive");
@@ -974,7 +984,7 @@ function renderProgress() {
       .join("") + `</div>`;
 }
 
-$("btn-progress").addEventListener("click", () => { renderProgress(); show("progress"); });
+
 $("progress-list").addEventListener("click", (e) => {
   const r = e.target.closest("[data-resolve]");
   const d = e.target.closest("[data-del-issue]");
@@ -1015,7 +1025,7 @@ function renderPhrases() {
       .join("") + `</div>`;
 }
 
-$("btn-phrases").addEventListener("click", () => { renderPhrases(); show("phrases"); });
+
 $("phrase-form").addEventListener("submit", (e) => {
   e.preventDefault();
   const input = $("phrase-input");
@@ -1045,6 +1055,16 @@ document.querySelectorAll("[data-back]").forEach((b) =>
   })
 );
 
+document.querySelectorAll(".tab").forEach((t) =>
+  t.addEventListener("click", () => {
+    const tab = t.dataset.tab;
+    if (tab === "archive") renderArchive();
+    if (tab === "progress") renderProgress();
+    if (tab === "phrases") renderPhrases();
+    show(tab);
+  })
+);
+
 renderDuration();
 renderPartnerUI();
-renderHomeStats();
+show("home");

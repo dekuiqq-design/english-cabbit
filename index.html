@@ -19,21 +19,7 @@
 
     <!-- HOME -->
     <section class="screen active" id="screen-home">
-      <header class="navbar home-nav">
-        <span></span>
-        <div class="topbar-actions">
-          <button class="icon-btn" id="btn-phrases" aria-label="My phrases">
-            <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1z"/></svg>
-          </button>
-          <button class="icon-btn" id="btn-progress" aria-label="My progress">
-            <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
-          </button>
-          <button class="icon-btn" id="btn-archive" aria-label="Archive">
-            <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8"/><path d="M10 12h4"/></svg>
-          </button>
-        </div>
-      </header>
-      <div class="large-title"><h1>English Cabbit</h1><img class="brand-logo" src="/logo.png" alt="" /></div>
+      <div class="large-title home-title"><h1>English Cabbit</h1><img class="brand-logo" src="/logo.png" alt="" /></div>
       <div class="home-center">
         <button class="start-btn" id="btn-start">
           <span class="start-ring"></span>
@@ -129,31 +115,19 @@
 
     <!-- ARCHIVE -->
     <section class="screen" id="screen-archive">
-      <header class="navbar">
-        <button class="nav-back" data-back="home"><svg viewBox="0 0 12 20" width="12" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2 2 10l8 8"/></svg><span>Back</span></button>
-        <div class="title">Archive</div>
-        <span class="icon-btn ghost"></span>
-      </header>
+      <div class="large-title tab-title"><h1>Archive</h1></div>
       <div class="scroll" id="archive-list"></div>
     </section>
 
     <!-- PROGRESS (mistake memory) -->
     <section class="screen" id="screen-progress">
-      <header class="navbar">
-        <button class="nav-back" data-back="home"><svg viewBox="0 0 12 20" width="12" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2 2 10l8 8"/></svg><span>Back</span></button>
-        <div class="title">My weak spots</div>
-        <span class="icon-btn ghost"></span>
-      </header>
+      <div class="large-title tab-title"><h1>Weak spots</h1></div>
       <div class="scroll" id="progress-list"></div>
     </section>
 
     <!-- PHRASES -->
     <section class="screen" id="screen-phrases">
-      <header class="navbar">
-        <button class="nav-back" data-back="home"><svg viewBox="0 0 12 20" width="12" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2 2 10l8 8"/></svg><span>Back</span></button>
-        <div class="title">My phrases</div>
-        <span class="icon-btn ghost"></span>
-      </header>
+      <div class="large-title tab-title"><h1>Phrases</h1></div>
       <form class="add-row" id="phrase-form">
         <input class="input" id="phrase-input" placeholder="Add a phrase to learn…" maxlength="120" autocomplete="off" />
         <button class="btn primary add-btn" type="submit" aria-label="Add">＋</button>
@@ -189,6 +163,13 @@
       <button class="btn primary big" id="btn-partner-save">Save</button>
     </section>
 
+
+  <nav class="tabbar" id="tabbar" aria-label="Sections">
+    <button class="tab" data-tab="home" aria-label="Practice"><svg viewBox="0 0 28 28" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="10.5" y="3.5" width="7" height="13" rx="3.5"/><path d="M6.5 13.5a7.5 7.5 0 0 0 15 0M14 21v3.5"/></svg><span>Practice</span></button>
+    <button class="tab" data-tab="phrases" aria-label="Phrases"><svg viewBox="0 0 28 28" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4h12a1.5 1.5 0 0 1 1.5 1.5V24l-7.5-4.5L6.5 24V5.5A1.5 1.5 0 0 1 8 4z"/></svg><span>Phrases</span></button>
+    <button class="tab" data-tab="progress" aria-label="Weak spots"><svg viewBox="0 0 28 28" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 23V14M12 23V6M18 23v-7M24 23v-11"/></svg><span>Weak spots</span></button>
+    <button class="tab" data-tab="archive" aria-label="Archive"><svg viewBox="0 0 28 28" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="20" height="5" rx="1.5"/><path d="M6 10v11.5A1.5 1.5 0 0 0 7.5 23h13a1.5 1.5 0 0 0 1.5-1.5V10M11.5 14.5h5"/></svg><span>Archive</span></button>
+  </nav>
   </div>
 
   <div class="toast" id="toast"></div>

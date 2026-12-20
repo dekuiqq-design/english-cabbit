@@ -76,7 +76,7 @@ button:disabled { cursor: default; }
 .nav-back.plain { padding: 0 10px; }
 
 .topbar-actions { display: flex; gap: 2px; }
-.navbar.home-nav { display: flex; justify-content: flex-end; }
+
 .icon-btn {
   width: 44px; height: 44px; border-radius: 50%;
   display: grid; place-items: center; color: var(--accent);
@@ -342,3 +342,31 @@ details.transcript .line:last-child { margin-bottom: 14px; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* ---------- Tab bar (bottom navigation) ---------- */
+:root { --tabbar-h: 50px; }
+.tabbar {
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 5;
+  display: none; grid-template-columns: repeat(4, 1fr);
+  height: calc(var(--tabbar-h) + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom);
+  background: rgba(245, 244, 239, .82);
+  -webkit-backdrop-filter: blur(20px) saturate(180%); backdrop-filter: blur(20px) saturate(180%);
+  box-shadow: 0 calc(-1 * var(--hairline)) 0 var(--sep);
+}
+body.with-tabbar .tabbar { display: grid; }
+body.with-tabbar .screen { padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 8px); }
+.tab {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  color: rgba(28, 38, 33, .42); font-size: 10px; font-weight: 500; letter-spacing: .01em;
+  transition: color .15s, background-color .15s;
+}
+.tab svg { width: 26px; height: 26px; }
+.tab.active { color: var(--accent); }
+.tab:active { opacity: .5; }
+@media (hover: hover) and (pointer: fine) {
+  .tab:not(.active):hover { color: var(--label-2); background: rgba(118, 118, 128, .06); }
+}
+
+/* Large titles on tab root screens */
+.tab-title { padding-top: 12px; padding-bottom: 6px; }
+.home-title { padding-top: 12px; }
